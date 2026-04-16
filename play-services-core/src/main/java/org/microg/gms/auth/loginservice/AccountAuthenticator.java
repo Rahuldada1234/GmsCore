@@ -96,7 +96,7 @@ class AccountAuthenticator extends AbstractAccountAuthenticator {
         try {
             AuthResponse res = authManager.requestAuth(true);
             if (res.auth != null) {
-                Log.d(TAG, "getAuthToken: " + res.auth);
+                Log.d(TAG, "getAuthToken: [auth token redacted]");
                 Bundle result = new Bundle();
                 result.putString(KEY_ACCOUNT_TYPE, account.type);
                 result.putString(KEY_ACCOUNT_NAME, account.name);

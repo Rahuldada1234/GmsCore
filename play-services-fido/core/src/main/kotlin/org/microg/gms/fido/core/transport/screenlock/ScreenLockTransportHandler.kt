@@ -175,7 +175,7 @@ class ScreenLockTransportHandler(private val activity: FragmentActivity, callbac
     ): AndroidSafetyNetAttestationObject {
         val response = SafetyNet.getClient(activity).attest(
             (authenticatorData.encode() + clientDataHash).digest("SHA-256"),
-            "AIzaSyDqVnJBjE5ymo--oBJt3On7HQx9xNm1RHA"
+            SAFETYNET_API_KEY
         ).await()
         return AndroidSafetyNetAttestationObject(
             authenticatorData,
@@ -251,6 +251,8 @@ class ScreenLockTransportHandler(private val activity: FragmentActivity, callbac
     }
 
     companion object {
+        // NOTE: API key should be provided externally rather than hardcoded in source.
+        private const val SAFETYNET_API_KEY = ""
         private val AAGUID = byteArrayOf(
             0xb9.toByte(), 0x3f, 0xd9.toByte(), 0x61, 0xf2.toByte(), 0xe6.toByte(), 0x46, 0x2f,
             0xb1.toByte(), 0x22, 0x82.toByte(), 0x00, 0x22, 0x47, 0xde.toByte(), 0x78

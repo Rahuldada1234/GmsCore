@@ -175,11 +175,13 @@
         <provider
             android:name="org.microg.gms.gservices.GServicesProvider"
             android:authorities="${basePackageName}.android.gsf.gservices"
-            android:exported="true" />
+            android:exported="true"
+            android:readPermission="${basePackageName}.gms.EXTENDED_ACCESS" />
         <provider
             android:name="org.microg.gms.settings.GoogleSettingsProvider"
             android:authorities="${basePackageName}.settings"
-            android:exported="true" />
+            android:exported="true"
+            android:readPermission="${basePackageName}.gms.EXTENDED_ACCESS" />
         <provider
             android:name="org.microg.gms.feeds.SubscribedFeedsProvider"
             android:authorities="${basePackageName}.subscribedfeeds"

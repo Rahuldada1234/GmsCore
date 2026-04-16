@@ -170,7 +170,7 @@ class SafetyNetFragment : PreferenceFragmentCompat() {
                 val handle = client.init(RECAPTCHA_ENTERPRISE_SITE_KEY).await()
                 val actionType = RecaptchaActionType.SIGNUP
                 val response = client.execute(handle, RecaptchaAction(RecaptchaActionType(actionType))).await()
-                Log.d(TAG, "Recaptcha Token: " + response.tokenResult)
+                Log.d(TAG, "Recaptcha Token: [redacted]")
                 client.close(handle).await()
                 val result = if (response.tokenResult != null) {
                     val queue = Volley.newRequestQueue(context)
