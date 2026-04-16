@@ -1,0 +1,3845 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Vacmet Slit Optimization — Slitter Planner v8</title>
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&family=Share+Tech+Mono&family=Exo+2:wght@300;400;600;800&display=swap" rel="stylesheet"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root{
+  --bg:#0a0e1a;--panel:#111827;--card:#1a2235;--border:#2a3a55;
+  --accent:#00e5ff;--accent2:#ff6b35;--accent3:#7fff00;
+  --text:#e2e8f0;--muted:#64748b;--danger:#ff4444;--warn:#ffd700;
+  --green:#00ff7f;--slot-bg:#162030;--slot-filled:#003d1f;
+  --slot-border:#00e5ff33;
+  --sap-blue:#1a3a5c; --sap-header:#0d2340; --sap-row:#0f1e30;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:'Exo 2',sans-serif;min-height:100vh;overflow-x:hidden}
+body::before{content:'';position:fixed;inset:0;
+  background-image:linear-gradient(var(--border) 1px,transparent 1px),linear-gradient(90deg,var(--border) 1px,transparent 1px);
+  background-size:40px 40px;opacity:0.18;pointer-events:none;z-index:0}
+.wrap{position:relative;z-index:1;max-width:1700px;margin:0 auto;padding:14px}
+
+/* HEADER */
+header{display:flex;align-items:center;gap:16px;padding:14px 24px;
+  background:linear-gradient(135deg,#0d1b2a,#162033);
+  border:1px solid var(--border);border-radius:10px;margin-bottom:14px;
+  box-shadow:0 0 40px #00e5ff15}
+.logo{font-family:'Rajdhani';font-size:26px;font-weight:700;color:var(--accent);letter-spacing:2px;text-shadow:0 0 20px var(--accent)}
+.subtitle{font-family:'Share Tech Mono';font-size:11px;color:var(--muted);margin-top:2px}
+.badge{margin-left:auto;background:#00e5ff22;border:1px solid var(--accent);color:var(--accent);padding:4px 12px;border-radius:20px;font-size:11px;font-family:'Share Tech Mono'}
+
+/* TABS */
+.tabs{display:flex;gap:4px;margin-bottom:14px;background:var(--panel);padding:5px;border-radius:9px;border:1px solid var(--border)}
+.tab{flex:1;padding:9px 14px;border:none;background:transparent;color:var(--muted);
+  font-family:'Rajdhani';font-size:14px;font-weight:600;letter-spacing:1px;cursor:pointer;border-radius:6px;transition:all .2s;text-transform:uppercase}
+.tab.active{background:var(--accent);color:#000;box-shadow:0 0 18px var(--accent)}
+.tab:hover:not(.active){background:var(--border);color:var(--text)}
+.panel{display:none}.panel.active{display:block}
+
+/* CARDS */
+.card{background:var(--card);border:1px solid var(--border);border-radius:9px;padding:16px;margin-bottom:14px}
+.card-title{font-family:'Rajdhani';font-size:15px;font-weight:700;color:var(--accent);
+  letter-spacing:2px;text-transform:uppercase;margin-bottom:12px;
+  padding-bottom:7px;border-bottom:1px solid var(--border)}
+
+/* SAP-STYLE SECTION */
+.sap-block{background:var(--sap-header);border:1px solid #2a4a6a;border-radius:8px;padding:14px;margin-bottom:12px}
+.sap-block-title{font-family:'Rajdhani';font-size:13px;font-weight:700;color:#7ad3ff;
+  letter-spacing:2px;text-transform:uppercase;margin-bottom:10px;border-bottom:1px solid #2a4a6a;padding-bottom:6px}
+
+/* SAP ORDER TABLE */
+.sap-tbl-wrap{overflow-x:auto;border-radius:6px;border:1px solid #2a4a6a;margin-bottom:10px}
+.sap-tbl{width:100%;border-collapse:collapse;font-size:12px}
+.sap-tbl thead th{background:#0d2340;color:#7ad3ff;font-family:'Rajdhani';font-weight:700;
+  letter-spacing:1px;padding:6px 8px;text-align:center;border-bottom:2px solid #2a4a6a;
+  white-space:nowrap;position:sticky;top:0;z-index:2;font-size:11px}
+.sap-tbl tbody tr{border-bottom:1px solid #1a3050;transition:background .15s}
+.sap-tbl tbody tr:hover{background:#ffffff08}
+.sap-tbl tbody tr.selected{background:#003560 !important}
+.sap-tbl tbody td{padding:5px 7px;text-align:center;vertical-align:middle;font-family:'Share Tech Mono';font-size:11px;cursor:pointer}
+.sap-tbl tbody td.so-col{color:#ffdd88}
+.sap-tbl tbody td.w-col{color:#aaffcc;font-weight:700}
+.sap-tbl tbody td.qty-col{color:#aaddff}
+.sap-tbl tbody td.mat-col{color:#ffb3d1}
+
+/* SETTINGS ROW */
+.settings-row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:12px}
+.sfield{display:flex;flex-direction:column;gap:3px}
+.sfield label{font-size:10px;color:var(--muted);font-family:'Share Tech Mono';letter-spacing:1px;text-transform:uppercase}
+.sfield input,.sfield select{background:#0d1520;border:1px solid var(--border);color:var(--text);
+  padding:6px 9px;border-radius:5px;font-family:'Share Tech Mono';font-size:12px;outline:none;
+  transition:border-color .2s;width:100%}
+.sfield input:focus,.sfield select:focus{border-color:var(--accent);box-shadow:0 0 7px var(--accent)33}
+.sfield.w80 input{width:80px}
+.sfield.w100 input{width:100px}
+.sfield.w120 input{width:120px}
+
+/* FORM GRID */
+.form-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:9px}
+.field{display:flex;flex-direction:column;gap:3px}
+.field label{font-size:10px;color:var(--muted);font-family:'Share Tech Mono';letter-spacing:1px;text-transform:uppercase}
+.field input,.field select{background:#0d1520;border:1px solid var(--border);color:var(--text);
+  padding:6px 9px;border-radius:5px;font-family:'Exo 2';font-size:12px;outline:none;transition:border-color .2s}
+.field input:focus,.field select:focus{border-color:var(--accent);box-shadow:0 0 7px var(--accent)33}
+
+/* BUTTONS */
+.btn-row{display:flex;gap:9px;flex-wrap:wrap;margin-bottom:14px;align-items:center}
+.btn{padding:7px 18px;border:none;border-radius:6px;font-family:'Rajdhani';font-size:13px;
+  font-weight:700;letter-spacing:1px;cursor:pointer;transition:all .2s;text-transform:uppercase}
+.btn-primary{background:var(--accent);color:#000;box-shadow:0 0 12px var(--accent)55}
+.btn-primary:hover{background:#fff;box-shadow:0 0 22px var(--accent)}
+.btn-danger{background:var(--accent2);color:#fff;box-shadow:0 0 12px var(--accent2)44}
+.btn-success{background:var(--green);color:#000;box-shadow:0 0 12px #00ff7f44}
+.btn-warn{background:var(--warn);color:#000}
+.btn-muted{background:var(--border);color:var(--text)}
+.btn-sap{background:#1a5276;color:#7ad3ff;border:1px solid #2a6a96}
+.btn-sap:hover{background:#2a6a96}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+
+/* STATS BAR */
+.stats-bar{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.stat-box{flex:1;min-width:110px;background:var(--card);border:1px solid var(--border);
+  border-radius:7px;padding:10px 14px;text-align:center}
+.stat-val{font-family:'Share Tech Mono';font-size:20px;color:var(--accent);font-weight:700}
+.stat-val.ok{color:var(--green)}.stat-val.warn{color:var(--warn)}.stat-val.bad{color:var(--danger)}
+.stat-label{font-size:10px;color:var(--muted);margin-top:2px;letter-spacing:1px;text-transform:uppercase}
+
+/* SLOT GRID (SAP style bottom grid) */
+.slot-grid-wrap{overflow-x:auto;border-radius:6px;border:1px solid #2a4a6a;margin-bottom:12px}
+.slot-grid{border-collapse:collapse;font-size:10px;font-family:'Share Tech Mono';table-layout:fixed;width:100%}
+.slot-grid th{background:#0a1e35;color:#7ad3ff;padding:3px 4px;text-align:center;border:1px solid #1a3a55;white-space:nowrap;font-size:9px}
+.slot-grid td{padding:1px 2px;text-align:center;border:1px solid #1a3050;min-width:22px;max-width:52px;color:#aaddff}
+.slot-grid td.sg-set{background:#0d2340;color:#7ad3ff;font-weight:700;white-space:nowrap}
+.slot-grid td.sg-filled{background:#003d1f;color:var(--green);font-weight:700}
+.slot-grid td.sg-empty{color:#2a4a6a}
+
+/* RESULTS TABLE (right side of SAP) */
+.results-tbl-wrap{overflow-x:auto;border-radius:6px;border:1px solid #2a4a6a}
+.results-tbl{border-collapse:collapse;font-size:11px;font-family:'Share Tech Mono';width:100%}
+.results-tbl thead th{background:#0d2340;color:#ffd700;padding:6px 8px;text-align:center;border:1px solid #2a4a6a;font-size:10px;white-space:nowrap}
+.results-tbl tbody tr{border-bottom:1px solid #1a3050}
+.results-tbl tbody tr:hover{background:#ffffff08}
+.results-tbl tbody td{padding:5px 7px;text-align:center;border:1px solid #1a3050}
+.results-tbl td.r-slit{color:#ffd700;font-weight:700}
+.results-tbl td.r-off{color:#ff9966}
+.results-tbl td.r-sets{color:#aaffcc}
+.results-tbl td.r-trim{color:#ff99dd}
+.results-tbl td.r-totoff{color:#ffcc44}
+.results-tbl td.r-jumbo{color:#88ccff}
+.results-tbl td.r-qty{color:#aaddff}
+
+/* UPLOAD */
+.upload-zone{border:2px dashed var(--accent)55;border-radius:10px;padding:36px;text-align:center;
+  cursor:pointer;transition:all .3s;background:#00e5ff06}
+.upload-zone:hover,.upload-zone.drag{border-color:var(--accent);background:#00e5ff15;box-shadow:0 0 28px var(--accent)20}
+
+/* FILTER BAR */
+.filter-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;padding:12px;
+  background:#0d1828;border:1px solid #2a4a6a;border-radius:8px;margin-bottom:10px}
+.filter-bar .sfield label{color:#7ad3ff}
+.filter-bar input,.filter-bar select{background:#0a1218;border:1px solid #2a4a6a;color:var(--text);
+  padding:5px 8px;border-radius:4px;font-family:'Share Tech Mono';font-size:11px;outline:none}
+.filter-bar input:focus{border-color:var(--accent)}
+
+/* SELECTABLE TABLE */
+.sel-tbl{width:100%;border-collapse:collapse;font-size:11px}
+.sel-tbl thead th{background:#0d2340;color:#7ad3ff;font-family:'Rajdhani';font-weight:700;
+  padding:6px 6px;text-align:center;border-bottom:2px solid #2a4a6a;white-space:nowrap;font-size:11px;
+  position:sticky;top:0;z-index:2}
+.sel-tbl tbody tr{border-bottom:1px solid #1a3050;cursor:pointer;transition:background .12s}
+.sel-tbl tbody tr:hover{background:#002040}
+.sel-tbl tbody tr.sel-row{background:#003560!important}
+.sel-tbl tbody td{padding:4px 6px;text-align:center;font-family:'Share Tech Mono';font-size:10px}
+.sel-tbl-wrap{max-height:380px;overflow-y:auto;border:1px solid #2a4a6a;border-radius:6px}
+.sel-check{width:15px;height:15px;cursor:pointer;accent-color:var(--accent)}
+
+/* SLOT ADD BUTTON */
+.slot-add-btn{background:#1a1000;border:1px dashed #ffd70066;color:#ffd700;width:38px;height:22px;border-radius:3px;font-size:14px;font-weight:700;cursor:pointer;transition:all .2s;font-family:'Share Tech Mono'}
+.slot-add-btn:hover{background:#ffd70022;border-color:#ffd700;box-shadow:0 0 8px #ffd70040}
+
+/* SLOT PICKER MODAL */
+#slot-picker-overlay{display:none;position:fixed;inset:0;background:#000000cc;z-index:9000;align-items:center;justify-content:center}
+#slot-picker-overlay.show{display:flex}
+#slot-picker-modal{background:#0d1828;border:2px solid var(--accent);border-radius:12px;width:min(700px,96vw);max-height:90vh;display:flex;flex-direction:column;box-shadow:0 0 60px #00e5ff20}
+.spm-header{padding:14px 18px;border-bottom:1px solid #2a4a6a;display:flex;align-items:center;gap:12px;flex-shrink:0}
+.spm-title{font-family:'Rajdhani';font-size:17px;font-weight:700;color:var(--accent);letter-spacing:2px;flex:1}
+.spm-close{background:var(--danger);color:#fff;border:none;border-radius:5px;padding:4px 12px;cursor:pointer;font-family:'Rajdhani';font-size:13px;font-weight:700}
+.spm-body{padding:14px 18px;overflow-y:auto;flex:1}
+.spm-search-row{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+.spm-search-row input{background:#0a1218;border:1px solid #2a4a6a;color:var(--text);padding:6px 10px;border-radius:5px;font-family:'Share Tech Mono';font-size:12px;outline:none;flex:1;min-width:120px}
+.spm-search-row input:focus{border-color:var(--accent)}
+.spm-manual-row{display:flex;gap:8px;align-items:center;background:#1a1000;border:1px solid #ffd70044;border-radius:7px;padding:10px 14px;margin-bottom:12px}
+.spm-manual-row label{font-family:'Share Tech Mono';font-size:11px;color:#ffd700;white-space:nowrap}
+.spm-manual-row input{background:#0a1218;border:1px solid #ffd70066;color:#ffd700;padding:6px 10px;border-radius:5px;font-family:'Share Tech Mono';font-size:14px;font-weight:700;outline:none;width:110px;text-align:center}
+.spm-manual-row input:focus{border-color:#ffd700;box-shadow:0 0 8px #ffd70044}
+.spm-order-list{border:1px solid #2a4a6a;border-radius:7px;overflow:hidden}
+.spm-order-row{display:flex;align-items:center;gap:10px;padding:8px 12px;border-bottom:1px solid #1a3050;cursor:pointer;transition:background .15s}
+.spm-order-row:last-child{border-bottom:none}
+.spm-order-row:hover{background:#001a40}
+.spm-order-row.selected{background:#003560}
+.spm-or-so{font-family:'Share Tech Mono';font-size:11px;color:#ffdd88;min-width:90px}
+.spm-or-w{font-family:'Share Tech Mono';font-size:16px;font-weight:700;color:#aaffcc;min-width:60px}
+.spm-or-len{font-family:'Share Tech Mono';font-size:11px;color:#aaddff;min-width:65px}
+.spm-or-mat{font-family:'Share Tech Mono';font-size:10px;color:#ffb3d1}
+.spm-or-info{flex:1;font-family:'Share Tech Mono';font-size:10px;color:var(--muted)}
+.spm-footer{padding:12px 18px;border-top:1px solid #2a4a6a;display:flex;gap:10px;justify-content:flex-end;flex-shrink:0}
+
+  width:42px;padding:1px 2px;text-align:center;font-family:'Share Tech Mono';font-size:10px;
+  border-radius:3px;outline:none}
+.slot-edit:focus{border-color:var(--accent);box-shadow:0 0 5px var(--accent)44}
+
+/* ALERTS */
+.alert{padding:9px 14px;border-radius:6px;font-size:12px;margin-bottom:9px}
+.alert-success{background:#00ff7f15;border:1px solid var(--green);color:var(--green)}
+.alert-warn{background:#ffd70015;border:1px solid var(--warn);color:var(--warn)}
+.alert-danger{background:#ff444415;border:1px solid var(--danger);color:var(--danger)}
+
+/* SCROLLBAR - ultra thin */
+::-webkit-scrollbar{width:3px;height:3px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--accent)44;border-radius:2px}
+::-webkit-scrollbar-thumb:hover{background:var(--accent)}
+* { scrollbar-width:thin; scrollbar-color:var(--accent)44 transparent; }
+
+/* TOAST */
+#toast{position:fixed;bottom:22px;right:22px;background:var(--card);border:1px solid var(--accent);
+  color:var(--accent);padding:10px 18px;border-radius:7px;font-family:'Share Tech Mono';
+  font-size:11px;z-index:9999;opacity:0;transform:translateY(18px);transition:all .3s;pointer-events:none}
+#toast.show{opacity:1;transform:translateY(0)}
+
+.minfo-box{background:#0d1828;border:1px solid var(--border);border-radius:5px;
+  padding:5px 12px;font-size:11px;color:var(--muted);font-family:'Share Tech Mono';display:inline-block}
+.minfo-box span{color:var(--accent);font-weight:700}
+
+/* SAP LAYOUT: two-column plan view */
+.plan-layout{display:grid;grid-template-columns:1fr 380px;gap:14px}
+@media(max-width:1100px){.plan-layout{grid-template-columns:1fr}}
+
+/* Slot chip */
+.slot-chip-row{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:10px}
+.slot-chip{padding:3px 7px;border-radius:3px;font-family:'Share Tech Mono';font-size:10px;
+  border:1px solid var(--slot-border);background:var(--slot-bg);color:#aaddff}
+.slot-chip.used{background:#003d1f;color:var(--green);border-color:#00ff7f44;box-shadow:0 0 5px #00ff7f20}
+.slot-chip.empty{opacity:.3}
+
+/* Tag row */
+.tag-row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;align-items:center}
+.tag{padding:3px 10px;border-radius:12px;font-size:11px;font-family:'Share Tech Mono'}
+.tag-blue{background:#1a3a5c;color:#7ad3ff;border:1px solid #2a5a8c}
+.tag-green{background:#003d1f;color:#aaffcc;border:1px solid #006630}
+.tag-warn{background:#3d2a00;color:var(--warn);border:1px solid #7a5500}
+.tag-danger{background:#3d0010;color:#ff8888;border:1px solid #7a0020}
+
+/* order table */
+.tbl-wrap{overflow-x:auto;border-radius:7px;border:1px solid var(--border)}
+table{width:100%;border-collapse:collapse;font-size:12px}
+thead th{background:#0d1828;color:var(--accent);font-family:'Rajdhani';font-weight:700;
+  letter-spacing:1px;padding:7px 5px;text-align:center;border-bottom:2px solid var(--accent)44;
+  white-space:nowrap;position:sticky;top:0;z-index:2}
+tbody tr{border-bottom:1px solid var(--border);transition:background .15s}
+tbody tr:hover{background:#ffffff08}
+tbody td{padding:5px 4px;text-align:center;vertical-align:middle}
+.td-pink{background:#3d0020;color:#ffb3d1}
+.td-green{background:#003d15;color:#aaffcc}
+.td-blue{background:#001a3d;color:#aaddff}
+
+/* HISTORY */
+.hist-date-folder{background:#0d1828;border:1px solid #2a4a6a;border-radius:8px;margin-bottom:10px;overflow:hidden}
+.hist-date-hdr{display:flex;align-items:center;gap:10px;padding:10px 14px;cursor:pointer;user-select:none;background:#0a1a30;transition:background .15s}
+.hist-date-hdr:hover{background:#112240}
+.hist-date-label{font-family:'Rajdhani';font-size:15px;font-weight:700;color:#7ad3ff;letter-spacing:1px}
+.hist-date-count{background:#00e5ff22;border:1px solid var(--accent);color:var(--accent);padding:2px 9px;border-radius:10px;font-family:'Share Tech Mono';font-size:10px}
+.hist-date-count.has-dup{background:#ff444422;border-color:#ff4444;color:#ff8888}
+.hist-fold-arrow{margin-left:auto;color:var(--muted);font-size:13px;transition:transform .2s}
+.hist-fold-arrow.open{transform:rotate(90deg)}
+.hist-plans{padding:10px 14px;display:none}
+.hist-plans.open{display:block}
+.hist-plan-card{background:#111827;border:1px solid #2a3a55;border-radius:7px;padding:12px;margin-bottom:8px;position:relative}
+.hist-plan-card.dup{border-color:#ff4444 !important;background:#1a0008 !important;box-shadow:0 0 14px #ff444430}
+.hist-plan-card .dup-badge{position:absolute;top:8px;right:8px;background:#ff4444;color:#fff;font-family:'Rajdhani';font-size:11px;font-weight:700;padding:2px 10px;border-radius:12px;letter-spacing:1px}
+.hist-plan-meta{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.hist-tag{padding:2px 8px;border-radius:10px;font-family:'Share Tech Mono';font-size:10px;background:#1a3a5c;color:#7ad3ff;border:1px solid #2a5a8c}
+.hist-tag.warn{background:#3d2a00;color:var(--warn);border-color:#7a5500}
+.hist-tag.green{background:#003d1f;color:#aaffcc;border-color:#006630}
+.hist-tag.red{background:#3d0010;color:#ff8888;border-color:#7a0020}
+.hist-slot-mini{display:flex;gap:3px;flex-wrap:wrap;margin-top:6px}
+.hist-slot-w{background:#003d1f;color:var(--green);border:1px solid #006630;border-radius:3px;font-family:'Share Tech Mono';font-size:9px;padding:1px 5px}
+#dup-alert-banner{animation:pulse-border 1.5s ease-in-out infinite}
+@keyframes pulse-border{0%,100%{box-shadow:0 0 0 0 #ff444440}50%{box-shadow:0 0 0 8px #ff444408}}
+
+/* EXCEL-LIKE CELL SELECTION SUM */
+td.cell-selected{outline:2px solid #00e5ff !important;background:rgba(0,229,255,0.15) !important;position:relative;z-index:1}
+#cell-sum-bar{position:fixed;bottom:0;left:0;right:0;background:linear-gradient(90deg,#0d1828,#162033);
+  border-top:2px solid var(--accent);padding:8px 20px;z-index:8888;
+  display:none;align-items:center;gap:20px;font-family:'Share Tech Mono';font-size:12px;
+  box-shadow:0 -4px 20px rgba(0,229,255,0.15)}
+#cell-sum-bar .csb-item{display:flex;align-items:center;gap:5px}
+#cell-sum-bar .csb-label{color:var(--muted);font-size:10px;text-transform:uppercase;letter-spacing:1px}
+#cell-sum-bar .csb-val{color:var(--accent);font-weight:700;font-size:15px}
+#cell-sum-bar .csb-val.sum{color:#7fff00;font-size:17px}
+#cell-sum-bar .csb-close{margin-left:auto;background:var(--danger);color:#fff;border:none;border-radius:4px;
+  padding:3px 10px;cursor:pointer;font-family:'Rajdhani';font-size:11px;font-weight:700}
+#cell-sum-bar .csb-hint{color:var(--muted);font-size:10px;margin-left:8px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<!-- HEADER -->
+<header>
+  <div>
+    <div class="logo">⚙ RAHUL SINGH — SLIT OPTIMIZATION</div>
+    <div class="subtitle">SECONDARY SLITTER — BOPP FILM PLANNING SYSTEM</div>
+  </div>
+  <div style="margin-left:20px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+    <div class="minfo-box">Jumbo Width <span id="h-rollwidth">1940</span> mm</div>
+    <div class="minfo-box">Max Slits <span id="h-maxslit">14</span></div>
+    <div class="minfo-box">Plant <span id="h-plant">1500</span></div>
+    <div class="minfo-box">MRP <span id="h-mrp">001</span></div>
+  </div>
+  <div class="badge" style="margin-left:auto">SRF / VACMET • PPC</div>
+</header>
+
+<!-- TABS -->
+<div class="tabs">
+  <button class="tab active" onclick="switchTab('orders',this)">📋 Sales Orders</button>
+  <button class="tab" onclick="switchTab('upload',this)">📂 Excel Upload</button>
+  <button class="tab" onclick="switchTab('plan',this)">📊 Slit Plan</button>
+  <button class="tab" onclick="switchTab('sheet2',this)">📐 Sheet 2 — Manual Width</button>
+  <button class="tab" onclick="switchTab('export',this)">💾 Export</button>
+  <button class="tab" onclick="switchTab('history',this)" id="tab-history-btn">🗂 Plan History <span id="history-badge" style="background:#ff444433;color:#ff8888;border:1px solid #ff4444;border-radius:10px;font-size:10px;padding:1px 7px;margin-left:4px;display:none">0</span></button>
+</div>
+
+<!-- ══ TAB: SALES ORDERS ══ -->
+<div id="tab-orders" class="panel active">
+
+  <!-- SAP Settings Block -->
+  <div class="sap-block">
+    <div class="sap-block-title">⚙ Machine / Select Settings</div>
+    <div class="settings-row">
+      <div class="sfield w80"><label>Min Slit Width</label><input type="number" id="s-minslit" value="" placeholder="—"/></div>
+      <div class="sfield w80"><label>Max Slit Width</label><input type="number" id="s-maxslit" value="1940" onchange="updateSettings()"/></div>
+      <div class="sfield w80"><label>Max No of Slit</label><input type="number" id="s-maxno" value="14" onchange="updateSettings()"/></div>
+      <div class="sfield w80"><label>Plant</label><input type="number" id="s-plant" value="1500" onchange="updateSettings()"/></div>
+      <div class="sfield w80"><label>From Set</label><input type="number" id="s-fromset" value="1"/></div>
+      <div class="sfield w80"><label>To Set</label><input type="number" id="s-toset" value="99"/></div>
+      <div class="sfield w100"><label>MRP Control</label>
+        <select id="s-mrp" onchange="updateSettings();onMachineTypeChange()">
+          <option value="001">001 - Primary</option>
+          <option value="002">002 - Secondary</option>
+        </select>
+      </div>
+      <div class="sfield w120"><label>🏭 Machine Type</label>
+        <select id="s-machine-type" onchange="onMachineTypeChange()" style="border:1px solid var(--accent);color:var(--accent)">
+          <option value="primary">Primary Machine</option>
+          <option value="secondary">Secondary Machine</option>
+        </select>
+      </div>
+      <div class="sfield w120"><label>Sales Document</label><input type="text" id="s-salesdoc" value="3000158485"/></div>
+      <div class="sfield w80"><label>Density</label><input type="number" id="s-extra" value="0.91" step="0.01"/></div>
+    </div>
+    <div class="tag-row">
+      <span class="tag tag-blue">Tot Qty: <span id="h-totqty">0</span></span>
+      <span class="tag tag-green">Slt Prd: <span id="h-sltprd">0</span></span>
+      <span class="tag tag-warn">Jumbo Prd: <span id="h-jumboprd">0.000</span></span>
+    </div>
+  </div>
+
+  <!-- Order Entry -->
+  <div class="card">
+    <div class="card-title">➕ Add Sales Order Row</div>
+    <div class="form-grid">
+      <div class="field"><label>Sale Order</label><input type="text" id="f-saleorder" value="3000158485"/></div>
+      <div class="field"><label>Pos</label><input type="number" id="f-pos" value="10"/></div>
+      <div class="field"><label>Length (m)</label><input type="number" id="f-length" value="18000"/></div>
+      <div class="field"><label>Width (mm)</label><input type="number" id="f-width" value="935"/></div>
+      <div class="field"><label>Core</label><input type="number" id="f-core" value="6"/></div>
+      <div class="field"><label>Opt</label><input type="number" id="f-opt" value="0"/></div>
+      <div class="field"><label>Roll</label><input type="number" id="f-roll" value="3"/></div>
+      <div class="field"><label>Bal</label><input type="number" id="f-bal" value="0"/></div>
+      <div class="field"><label>Order Qty</label><input type="number" id="f-orderqty" value="880.419" step="0.001"/></div>
+      <div class="field"><label>Planned Qty</label><input type="number" id="f-plannedqty" value="880.419" step="0.001"/></div>
+      <div class="field"><label>Qty/Roll</label><input type="number" id="f-qtyroll" value="293.473" step="0.001"/></div>
+      <div class="field"><label>Product Code</label><input type="text" id="f-material" value="CPT12AX"/></div>
+      <div class="field"><label>Customer Name</label><input type="text" id="f-customer" value=""/></div>
+    </div>
+    <div class="btn-row" style="margin-top:11px">
+      <button class="btn btn-primary" onclick="addRow()">+ ADD ROW</button>
+      <button class="btn btn-sap" onclick="loadFromUploadOrSample()">📋 LOAD SAMPLE DATA</button>
+      <button class="btn btn-danger" onclick="clearAll()">🗑 CLEAR ALL</button>
+    </div>
+  </div>
+
+  <!-- Order Table -->
+  <div class="card">
+    <div class="card-title">📋 Sales Order List (<span id="row-count">0</span> rows)</div>
+    <div class="tbl-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>SaleOrder</th><th>Pos</th><th>Length</th><th>Width</th><th>Core</th><th>Opt</th>
+            <th style="color:#7fff00">Pending<br>Roll ✅</th><th>Bal</th>
+            <th style="color:#aaddff;opacity:.7">OrderQty<br><span style="font-size:8px">(ref)</span></th>
+            <th style="color:#7fff00">Pending<br>Qty ✅</th>
+            <th>Qty/Roll</th><th>Product Code</th><th>Customer</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody id="order-tbody"></tbody>
+      </table>
+    </div>
+    <div class="btn-row" style="margin-top:11px">
+      <button class="btn btn-success" onclick="runPlanning()">⚡ RUN SLIT OPTIMIZATION</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══ TAB: UPLOAD ══ -->
+<div id="tab-upload" class="panel">
+  <div class="card">
+    <div class="card-title">📂 Upload Excel File</div>
+    <div class="upload-zone" id="upload-zone" onclick="document.getElementById('file-input').click()"
+      ondragover="event.preventDefault();this.classList.add('drag')"
+      ondragleave="this.classList.remove('drag')"
+      ondrop="handleDrop(event)">
+      <div style="font-size:44px;margin-bottom:8px">📊</div>
+      <div style="font-size:17px;font-family:'Rajdhani';font-weight:700;color:var(--accent);margin-bottom:6px">DROP EXCEL FILE HERE</div>
+      <div style="font-size:13px;color:var(--muted)">Ya click karke file choose karo (.xlsx / .xls / .csv)</div>
+      <div style="margin-top:6px;font-size:10px;color:var(--muted);font-family:'Share Tech Mono'">
+        Column order: SaleOrder, Pos, Length, Width, Core, Opt, Roll, Bal, OrderQty, PlannedQty, Qty/Roll, Product Code, Customer
+      </div>
+    </div>
+    <input type="file" id="file-input" accept=".xlsx,.xls,.csv" style="display:none" onchange="handleFileUpload(event)"/>
+    <div id="upload-status" style="margin-top:10px"></div>
+  </div>
+
+  <!-- FILTER + SELECT PANEL -->
+  <div class="card" id="upload-filter-card" style="display:none">
+    <div class="card-title">🔍 Filter &amp; Select Orders</div>
+
+    <!-- INFO BANNER: Column priority explanation -->
+    <div style="background:#001a00;border:1px solid #7fff00;border-radius:7px;padding:10px 14px;margin-bottom:12px;font-family:'Share Tech Mono';font-size:11px">
+      <div style="color:#7fff00;font-weight:700;margin-bottom:6px">📋 PLANNING COLUMN PRIORITY — AUTO DETECTION</div>
+      <div style="display:flex;gap:20px;flex-wrap:wrap">
+        <div>
+          <span style="color:#7fff00">✅ ROLLS (used for planning):</span>
+          <span style="color:#aaffcc"> Pending Roll → Bal Roll → Balance Roll</span>
+        </div>
+        <div>
+          <span style="color:#ff6b35">❌ IGNORED:</span>
+          <span style="color:#ff9966"> No of Roll, Total Roll, Order Roll</span>
+        </div>
+      </div>
+      <div style="display:flex;gap:20px;flex-wrap:wrap;margin-top:4px">
+        <div>
+          <span style="color:#7fff00">✅ QTY (used for planning):</span>
+          <span style="color:#aaffcc"> Pending Qty → Balance Qty → Planned Qty</span>
+        </div>
+        <div>
+          <span style="color:#ff6b35">❌ IGNORED:</span>
+          <span style="color:#ff9966"> Order Qty, Total Qty (shown as reference only)</span>
+        </div>
+      </div>
+      <div id="col-detect-info" style="color:#ffd700;margin-top:6px;font-size:10px"></div>
+    </div>
+    <div class="filter-bar">
+      <div class="sfield">
+        <label>🔍 Sale Order No</label>
+        <input type="text" id="fl-saleorder" placeholder="e.g. 9701409" oninput="applyFilters()"/>
+      </div>
+      <div class="sfield">
+        <label>📏 Width (mm)</label>
+        <input type="number" id="fl-width" placeholder="e.g. 880" oninput="applyFilters()"/>
+      </div>
+      <div class="sfield">
+        <label>🧾 Product Code</label>
+        <input type="text" id="fl-material" placeholder="e.g. CPT12AX" oninput="applyFilters()" style="border-color:#ff6b35"/>
+      </div>
+      <div class="sfield">
+        <label>🔬 Micron (number only)</label>
+        <input type="number" id="fl-micron" placeholder="e.g. 12 or 30" oninput="applyFilters()" style="border-color:#7fff00"/>
+      </div>
+      <div class="sfield">
+        <label>Min Width</label>
+        <input type="number" id="fl-minwidth" placeholder="Min" oninput="applyFilters()"/>
+      </div>
+      <div class="sfield">
+        <label>Max Width</label>
+        <input type="number" id="fl-maxwidth" placeholder="Max" oninput="applyFilters()"/>
+      </div>
+      <div class="sfield">
+        <label>📐 Length (m)</label>
+        <input type="number" id="fl-length" placeholder="e.g. 18000" oninput="applyFilters()" style="border-color:#ff99dd"/>
+      </div>
+      <button class="btn btn-muted" style="padding:5px 12px;font-size:11px" onclick="clearFilters()">✕ Clear Filters</button>
+    </div>
+
+    <!-- Selection Actions -->
+    <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap">
+      <label style="font-size:11px;color:#7ad3ff;font-family:'Share Tech Mono';display:flex;align-items:center;gap:5px;cursor:pointer">
+        <input type="checkbox" id="chk-all" onchange="toggleSelectAll(this.checked)" style="accent-color:var(--accent)"/>
+        SELECT ALL VISIBLE
+      </label>
+      <span id="sel-count-badge" style="font-family:'Share Tech Mono';font-size:11px;color:var(--accent);background:#00e5ff15;border:1px solid var(--accent);padding:2px 10px;border-radius:10px">0 selected</span>
+      <button class="btn btn-success" onclick="importSelectedRows()">✅ ADD SELECTED TO PLANNING</button>
+      <button class="btn btn-warn" onclick="replaceWithSelected()">🔄 REPLACE PLANNING WITH SELECTED</button>
+    </div>
+
+    <!-- Filterable Table -->
+    <div class="sel-tbl-wrap">
+      <table class="sel-tbl">
+        <thead>
+          <tr id="upload-tbl-header"></tr>
+        </thead>
+        <tbody id="upload-tbl-body"></tbody>
+      </table>
+    </div>
+    <div style="margin-top:6px;font-family:'Share Tech Mono';font-size:10px;color:var(--muted)" id="filter-count-label"></div>
+
+    <!-- SELECTED ORDERS PREVIEW PANEL -->
+    <div id="sel-preview-panel" style="display:none;margin-top:14px">
+      <div class="sap-block-title" style="margin-bottom:8px">📋 SELECTED ORDERS — FULL DETAIL PREVIEW</div>
+      <div class="sap-tbl-wrap">
+        <table class="sap-tbl" id="sel-preview-tbl">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Sale Order</th>
+              <th>Pos</th>
+              <th>Width (mm)</th>
+              <th>Length (m)</th>
+              <th>Core</th>
+              <th style="color:#ff6b35">Order Roll<br><span style="font-size:8px;color:#ff9966">(not used)</span></th>
+              <th style="color:#7fff00">✅ Pending Roll<br><span style="font-size:8px;color:#aaffcc">(used for plan)</span></th>
+              <th>Order Qty<br><span style="font-size:8px;color:#ff9966">(ref only)</span></th>
+              <th style="color:#7fff00">✅ Pending Qty<br><span style="font-size:8px;color:#aaffcc">(used for plan)</span></th>
+              <th>Qty/Roll</th>
+              <th>Material</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="sel-preview-tbody"></tbody>
+        </table>
+      </div>
+      <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <span style="font-family:'Share Tech Mono';font-size:11px;color:var(--muted)">Total Selected:</span>
+        <span id="sel-total-width" style="font-family:'Share Tech Mono';font-size:13px;color:var(--accent);font-weight:700"></span>
+        <button class="btn btn-success" onclick="importSelectedRows()">✅ ADD ALL TO PLANNING</button>
+        <button class="btn btn-warn" onclick="replaceWithSelected()">🔄 REPLACE PLANNING</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ TAB: SLIT PLAN ══ -->
+<div id="tab-plan" class="panel">
+  <div id="plan-empty" class="card" style="text-align:center;padding:40px">
+    <div style="font-size:44px;margin-bottom:12px">⚡</div>
+    <div style="font-family:'Rajdhani';font-size:19px;color:var(--muted)">
+      Sales Orders tab mein data enter karo,<br>phir <strong style="color:var(--accent)">RUN SLIT OPTIMIZATION</strong> click karo
+    </div>
+  </div>
+  <div id="plan-content" style="display:none">
+
+    <!-- Stats -->
+    <div class="stats-bar" id="stats-bar"></div>
+
+    <!-- SAP Two-column layout -->
+    <div class="plan-layout">
+
+      <!-- LEFT: Slot Grid + Full Table -->
+      <div>
+        <!-- Slot chip map -->
+        <div class="card">
+          <div class="card-title">🔢 Slot Assignment Map (Max <span id="p-maxno">14</span> slits)</div>
+          <div class="slot-chip-row" id="slot-chip-row"></div>
+        </div>
+
+        <!-- SAP-style slot grid (rows = sets, cols = slot positions) -->
+        <div class="card">
+          <div class="card-title" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px">
+            <span>📐 Slot Width Grid — SAP Layout</span>
+            <button onclick="regeneratePlanFromGrid()" style="background:#ff2222;color:#fff;border:none;border-radius:7px;padding:8px 22px;font-family:'Rajdhani';font-size:14px;font-weight:700;letter-spacing:1px;cursor:pointer;box-shadow:0 0 16px #ff222288;text-transform:uppercase;transition:all .2s" onmouseover="this.style.background='#ff5555'" onmouseout="this.style.background='#ff2222'">🔴 DONE — UPDATE PLAN</button>
+          </div>
+          <div style="font-family:'Share Tech Mono';font-size:10px;color:#ff9966;margin-bottom:8px">⚡ Grid mein changes karo (width edit/delete/add), phir <b style="color:#ff4444">DONE — UPDATE PLAN</b> dabao → Planning Sheet regenerate hogi same Roll count ke saath</div>
+          <div class="slot-grid-wrap">
+            <table class="slot-grid" id="slot-grid-table"></table>
+          </div>
+        </div>
+
+        <!-- Full Plan Table -->
+        <div class="card">
+          <div class="card-title">📋 Full Planning Sheet</div>
+          <div class="machine-info" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+            <div class="minfo-box">Density <span id="p-extra">0.91</span></div>
+            <div class="minfo-box">Jumbo <span id="p-rw">1940</span>mm</div>
+            <div class="minfo-box">Sales Doc <span id="p-job">3000158485</span></div>
+            <div class="minfo-box">MRP <span id="p-mrp">001</span></div>
+          </div>
+          <div class="tbl-wrap" id="plan-table-wrap"></div>
+        </div>
+      </div>
+
+      <!-- RIGHT: Results Table (SAP right panel) -->
+      <div>
+        <div class="card" style="position:sticky;top:10px">
+          <div class="card-title">📊 Optimization Results</div>
+
+          <!-- Slt Prd / Jumbo Prd summary -->
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px">
+            <div style="background:#0d2340;border:1px solid #2a4a6a;border-radius:6px;padding:10px;text-align:center">
+              <div style="font-family:'Share Tech Mono';font-size:18px;color:var(--green)" id="r-sltprd-val">0</div>
+              <div style="font-size:10px;color:var(--muted);margin-top:2px">SLT PRD</div>
+            </div>
+            <div style="background:#0d2340;border:1px solid #2a4a6a;border-radius:6px;padding:10px;text-align:center">
+              <div style="font-family:'Share Tech Mono';font-size:18px;color:var(--warn)" id="r-jumboprd-val">0.000</div>
+              <div style="font-size:10px;color:var(--muted);margin-top:2px">JUMBO PRD</div>
+            </div>
+          </div>
+
+          <div class="results-tbl-wrap">
+            <table class="results-tbl">
+              <thead>
+                <tr>
+                  <th>Slt Width</th>
+                  <th>Off (mm)</th>
+                  <th>Sets</th>
+                  <th>Trim</th>
+                  <th>Tot Off</th>
+                  <th>Jumbo</th>
+                  <th>JumboQty</th>
+                  <th>Slt%</th>
+                </tr>
+              </thead>
+              <tbody id="results-tbody"></tbody>
+            </table>
+          </div>
+
+          <div class="btn-row" style="margin-top:12px">
+          <button class="btn btn-success" style="flex:1" onclick="switchTab('export',null)">💾 EXPORT</button>
+            <button class="btn btn-warn" style="flex:1" onclick="runPlanning()">🔄 RE-RUN</button>
+          </div>
+          <button class="btn" style="width:100%;margin-top:6px;background:#7fff00;color:#000;font-size:14px;padding:10px;box-shadow:0 0 18px #7fff0066;letter-spacing:1px" onclick="generateFinalPlanPDF()">🖨 FINAL PLAN PDF — EXACT FORMAT</button>
+        </div>
+      </div>
+
+    </div><!-- /plan-layout -->
+  </div>
+</div>
+
+<!-- ══ TAB: SHEET 2 — MANUAL WIDTH ══ -->
+<div id="tab-sheet2" class="panel">
+  <div class="card">
+    <div class="card-title">📐 Sheet 2 — Manual Width Planning</div>
+    <div style="font-size:12px;color:var(--muted);margin-bottom:14px;font-family:'Share Tech Mono'">
+      Manually widths enter karo aur check karo total Jumbo width ke andar hai ya nahi
+    </div>
+
+    <!-- Jumbo reference bar -->
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px;padding:10px 14px;background:#0d1828;border:1px solid #2a4a6a;border-radius:8px">
+      <div class="sfield w100"><label>Jumbo Width (mm)</label><input type="number" id="s2-jumbo" value="1940" oninput="s2Update()"/></div>
+      <div class="sfield w80"><label>Max Slits</label><input type="number" id="s2-maxslits" value="14" oninput="s2Update()"/></div>
+      <div style="margin-left:auto;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <span style="font-family:'Share Tech Mono';font-size:12px;color:var(--muted)">TOTAL WIDTH:</span>
+        <span id="s2-totalwidth" style="font-family:'Share Tech Mono';font-size:22px;color:var(--accent);font-weight:700">0</span>
+        <span style="font-family:'Share Tech Mono';font-size:12px;color:var(--muted)">/ </span>
+        <span id="s2-jumboshow" style="font-family:'Share Tech Mono';font-size:22px;color:var(--muted)">1940</span>
+        <span id="s2-statusbadge" style="padding:4px 14px;border-radius:20px;font-family:'Share Tech Mono';font-size:12px;font-weight:700;background:#003d1f;color:var(--green);border:1px solid var(--green)">✓ OK</span>
+        <span style="font-family:'Share Tech Mono';font-size:12px;color:var(--muted)">OFF:</span>
+        <span id="s2-offcut" style="font-family:'Share Tech Mono';font-size:18px;color:var(--warn)">1940</span>
+      </div>
+    </div>
+
+    <!-- Progress bar -->
+    <div style="background:#0d1520;border:1px solid var(--border);border-radius:6px;height:18px;margin-bottom:14px;overflow:hidden;position:relative">
+      <div id="s2-progressbar" style="height:100%;background:linear-gradient(90deg,var(--green),var(--accent));transition:width .3s;border-radius:6px;width:0%"></div>
+      <div id="s2-progresslabel" style="position:absolute;top:0;left:50%;transform:translateX(-50%);font-family:'Share Tech Mono';font-size:11px;line-height:18px;color:#fff">0%</div>
+    </div>
+
+    <!-- Add width row -->
+    <div style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;margin-bottom:12px">
+      <div class="sfield w120"><label>Width (mm)</label><input type="number" id="s2-newwidth" placeholder="e.g. 750" min="1" onkeydown="if(event.key==='Enter')s2AddRow()"/></div>
+      <div class="sfield w120"><label>Customer / Material</label><input type="text" id="s2-newcust" placeholder="e.g. CPOUYJ"/></div>
+      <div class="sfield w120"><label>Order No</label><input type="text" id="s2-neworder" placeholder="e.g. 9701513"/></div>
+      <div class="sfield w80"><label>Qty (optional)</label><input type="number" id="s2-newqty" placeholder="—" step="0.001"/></div>
+      <button class="btn btn-primary" onclick="s2AddRow()">+ ADD WIDTH</button>
+      <button class="btn btn-sap" onclick="s2LoadFromPlan()">📋 IMPORT FROM SLIT PLAN</button>
+      <button class="btn btn-danger" onclick="s2ClearAll()">🗑 CLEAR</button>
+    </div>
+
+    <!-- Width table -->
+    <div class="sap-tbl-wrap">
+      <table class="sap-tbl" id="s2-table">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Width (mm)</th>
+            <th>Customer / Material</th>
+            <th>Order No</th>
+            <th>Qty</th>
+            <th>% of Jumbo</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody id="s2-tbody">
+          <tr><td colspan="7" style="color:var(--muted);padding:20px;text-align:center;font-family:'Share Tech Mono';font-size:11px">Koi width nahi — oopar form se add karo</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn btn-warn" onclick="s2Print()">🖨 PRINT SHEET 2</button>
+      <button class="btn btn-success" id="s2-done-btn" onclick="s2Done()">✅ DONE & DOWNLOAD EXCEL</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══ TAB: EXPORT ══ -->
+<div id="tab-export" class="panel">
+  <div class="card">
+    <div class="card-title">💾 Export Options</div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px">
+      <div style="background:var(--slot-bg);border:1px solid var(--border);border-radius:9px;padding:22px;text-align:center">
+        <div style="font-size:34px;margin-bottom:8px">📊</div>
+        <div style="font-family:'Rajdhani';font-size:17px;font-weight:700;color:var(--accent);margin-bottom:6px">EXCEL (.xlsx)</div>
+        <div style="font-size:11px;color:var(--muted);margin-bottom:14px">SAP-format sheet with all columns, slot grid and results</div>
+        <button class="btn btn-primary" style="width:100%" onclick="exportExcel()">⬇ DOWNLOAD EXCEL</button>
+      </div>
+      <div style="background:var(--slot-bg);border:1px solid var(--border);border-radius:9px;padding:22px;text-align:center">
+        <div style="font-size:34px;margin-bottom:8px">🖨</div>
+        <div style="font-family:'Rajdhani';font-size:17px;font-weight:700;color:var(--accent);margin-bottom:6px">PRINT / PDF</div>
+        <div style="font-size:11px;color:var(--muted);margin-bottom:14px">Browser se PDF save karo ya direct print karo</div>
+        <button class="btn btn-warn" style="width:100%" onclick="printPlan()">🖨 PRINT PLAN</button>
+      </div>
+      <div style="background:var(--slot-bg);border:2px solid #7fff00;border-radius:9px;padding:22px;text-align:center">
+        <div style="font-size:34px;margin-bottom:8px">📄</div>
+        <div style="font-family:'Rajdhani';font-size:17px;font-weight:700;color:#7fff00;margin-bottom:6px">FINAL PLAN PDF</div>
+        <div style="font-size:11px;color:var(--muted);margin-bottom:14px">Exact screenshot format — "Primary Slitting Plan: XXXXX" with all set rows, customer names, order nos, signature block</div>
+        <button class="btn" style="width:100%;background:#7fff00;color:#000;box-shadow:0 0 14px #7fff0055" onclick="generateFinalPlanPDF()">🖨 GENERATE FINAL PLAN</button>
+      </div>
+      <div style="background:var(--slot-bg);border:1px solid var(--border);border-radius:9px;padding:22px;text-align:center">
+        <div style="font-size:34px;margin-bottom:8px">📋</div>
+        <div style="font-family:'Rajdhani';font-size:17px;font-weight:700;color:var(--accent);margin-bottom:6px">CSV</div>
+        <div style="font-size:11px;color:var(--muted);margin-bottom:14px">Simple CSV — kisi bhi ERP ya system me import karo</div>
+        <button class="btn btn-muted" style="width:100%" onclick="exportCSV()">⬇ DOWNLOAD CSV</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ TAB: PLAN HISTORY ══ -->
+<div id="tab-history" class="panel">
+
+  <!-- Duplicate Alert Banner -->
+  <div id="dup-alert-banner" style="display:none;background:#3d0010;border:2px solid #ff4444;border-radius:9px;padding:14px 20px;margin-bottom:14px;display:none">
+    <div style="display:flex;align-items:center;gap:12px">
+      <div style="font-size:28px">🚨</div>
+      <div>
+        <div style="font-family:'Rajdhani';font-size:16px;font-weight:700;color:#ff4444;letter-spacing:1px">DUPLICATE PLAN DETECTED!</div>
+        <div id="dup-alert-msg" style="font-family:'Share Tech Mono';font-size:11px;color:#ff9999;margin-top:4px"></div>
+      </div>
+      <button class="btn btn-muted" style="margin-left:auto;font-size:11px;padding:4px 12px" onclick="document.getElementById('dup-alert-banner').style.display='none'">✕ Dismiss</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">🗂 Plan History — Date-wise Archive</div>
+
+    <!-- Controls -->
+    <div style="display:flex;gap:9px;flex-wrap:wrap;align-items:center;margin-bottom:14px">
+      <button class="btn btn-primary" onclick="saveCurrentPlanToHistory()">💾 SAVE CURRENT PLAN TO HISTORY</button>
+      <button class="btn btn-success" onclick="exportHistoryExcel()">📊 EXPORT HISTORY EXCEL</button>
+      <button class="btn btn-warn" onclick="exportHistoryPDF()">🖨 PRINT HISTORY</button>
+      <button class="btn btn-muted" onclick="clearAllHistory()">🗑 CLEAR ALL HISTORY</button>
+      <div class="sfield" style="margin-left:auto">
+        <label>Search by Date / Order / Width</label>
+        <input type="text" id="hist-search" placeholder="e.g. 2026-04-15 or 9701409" oninput="renderHistory()" style="width:240px;background:#0d1520;border:1px solid var(--border);color:var(--text);padding:5px 9px;border-radius:5px;font-family:'Share Tech Mono';font-size:11px"/>
+      </div>
+    </div>
+
+    <!-- History count -->
+    <div id="hist-summary" style="font-family:'Share Tech Mono';font-size:11px;color:var(--muted);margin-bottom:10px"></div>
+
+    <!-- Date-wise folder list -->
+    <div id="hist-container"></div>
+  </div>
+</div>
+
+</div><!-- /wrap -->
+
+<!-- ══ SLOT PICKER MODAL ══ -->
+<div id="slot-picker-overlay">
+  <div id="slot-picker-modal">
+    <div class="spm-header">
+      <div class="spm-title">➕ SLOT WIDTH ADD — <span id="spm-set-label" style="color:#ffd700"></span></div>
+      <button class="spm-close" onclick="closeSlotPicker()">✕ CLOSE</button>
+    </div>
+    <div class="spm-body">
+      <!-- Manual Entry -->
+      <div class="spm-manual-row">
+        <label>✏ MANUAL WIDTH (mm):</label>
+        <input type="number" id="spm-manual-input" placeholder="e.g. 750" min="1" onkeydown="if(event.key==='Enter')confirmSlotPicker()"/>
+        <span style="font-family:'Share Tech Mono';font-size:11px;color:var(--muted)">← type karo ya neeche se select karo</span>
+      </div>
+      <!-- Search -->
+      <div class="spm-search-row">
+        <input type="text" id="spm-search-so" placeholder="🔍 Sale Order search..." oninput="renderSlotPickerList()"/>
+        <input type="number" id="spm-search-w" placeholder="📏 Width..." oninput="renderSlotPickerList()"/>
+        <input type="number" id="spm-search-len" placeholder="📐 Length..." oninput="renderSlotPickerList()"/>
+      </div>
+      <!-- Orders List -->
+      <div class="spm-order-list" id="spm-order-list"></div>
+    </div>
+    <div class="spm-footer">
+      <button class="btn btn-muted" onclick="closeSlotPicker()">Cancel</button>
+      <button class="btn btn-success" onclick="confirmSlotPicker()">✅ ADD WIDTH</button>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div id="toast"></div>
+
+<!-- CELL SELECTION SUM BAR (Excel-like) -->
+<div id="cell-sum-bar">
+  <div class="csb-item"><span class="csb-label">Count:</span><span class="csb-val" id="csb-count">0</span></div>
+  <div class="csb-item"><span class="csb-label">Sum:</span><span class="csb-val sum" id="csb-sum">0</span></div>
+  <div class="csb-item"><span class="csb-label">Average:</span><span class="csb-val" id="csb-avg">0</span></div>
+  <div class="csb-item"><span class="csb-label">Min:</span><span class="csb-val" id="csb-min">0</span></div>
+  <div class="csb-item"><span class="csb-label">Max:</span><span class="csb-val" id="csb-max">0</span></div>
+  <span class="csb-hint">Ctrl+Click ya drag se cells select karo | Esc se clear</span>
+  <button class="csb-close" onclick="clearCellSelection()">✕ CLEAR</button>
+</div>
+
+<!-- ════════════════════ SCRIPT ════════════════════ -->
+<script>
+// ── STATE ──────────────────────────────────────────
+let orders = [];
+let planResult = null;
+let uploadedRaw = null;
+const MAX_SLOTS = 18; // SAP shows up to 18 cols
+
+const SETTINGS = {
+  jumboWidth: 1940,
+  maxNoSlit: 14,
+  plant: 1500,
+  mrp: "001",
+  extra: 0.91,
+  salesDoc: "3000158485",
+  fromSet: 1,
+  toSet: 99,
+  minSlit: 0
+};
+
+// ── UTILS ──────────────────────────────────────────
+function toast(msg, type="ok") {
+  const t = document.getElementById("toast");
+  t.textContent = msg;
+  t.style.borderColor = type==="ok"?"var(--accent)":type==="warn"?"var(--warn)":"var(--danger)";
+  t.style.color = type==="ok"?"var(--accent)":type==="warn"?"var(--warn)":"var(--danger)";
+  t.classList.add("show");
+  setTimeout(()=>t.classList.remove("show"), 2800);
+}
+
+function updateSettings() {
+  SETTINGS.jumboWidth = +document.getElementById("s-maxslit").value || 1940;
+  SETTINGS.maxNoSlit  = +document.getElementById("s-maxno").value || 14;
+  SETTINGS.plant      = +document.getElementById("s-plant").value || 1500;
+  SETTINGS.mrp        = document.getElementById("s-mrp").value;
+  SETTINGS.extra      = +document.getElementById("s-extra").value || 0.91;
+  SETTINGS.salesDoc   = document.getElementById("s-salesdoc").value;
+  SETTINGS.fromSet    = +document.getElementById("s-fromset").value || 1;
+  SETTINGS.toSet      = +document.getElementById("s-toset").value || 99;
+  SETTINGS.minSlit    = +document.getElementById("s-minslit").value || 0;
+  document.getElementById("h-rollwidth").textContent = SETTINGS.jumboWidth;
+  document.getElementById("h-maxslit").textContent   = SETTINGS.maxNoSlit;
+  document.getElementById("h-plant").textContent     = SETTINGS.plant;
+  document.getElementById("h-mrp").textContent       = SETTINGS.mrp;
+}
+
+function switchTab(name, el) {
+  document.querySelectorAll(".panel").forEach(p=>p.classList.remove("active"));
+  document.querySelectorAll(".tab").forEach(t=>t.classList.remove("active"));
+  document.getElementById("tab-"+name).classList.add("active");
+  if(el) el.classList.add("active");
+  else {
+    const idx = {orders:0,upload:1,plan:2,sheet2:3,export:4,history:5}[name];
+    document.querySelectorAll(".tab")[idx]?.classList.add("active");
+  }
+  if(name === "history") renderHistory();
+}
+
+// ── SAMPLE DATA ────────────────────────────────────
+const SAMPLE = [
+  {saleorder:"3000158485",pos:10,length:18000,width:935, core:6,opt:0,roll:3,bal:0,orderqty:880.419,plannedqty:880.419,qtyroll:293.473,material:"CPT12AX"},
+  {saleorder:"3000158485",pos:20,length:18000,width:575, core:6,opt:0,roll:3,bal:0,orderqty:541.434,plannedqty:541.434,qtyroll:180.478,material:"CPT12AX"},
+  {saleorder:"3000158283",pos:10,length:18000,width:960, core:6,opt:0,roll:2,bal:0,orderqty:602.640,plannedqty:602.640,qtyroll:301.320,material:"CPT12AX"},
+];
+
+function loadSampleData() {
+  orders = SAMPLE.map(r=>({...r}));
+  renderOrderTable();
+  updateTotQty();
+  toast("Sample data loaded! ✅");
+}
+
+function loadFromUploadOrSample() {
+  if(uploadedRows && uploadedRows.length > 0) {
+    switchTab("upload", null);
+    toast("Upload tab mein rows select karo, phir 'ADD TO PLANNING' click karo 💡", "warn");
+  } else {
+    loadSampleData();
+  }
+}
+
+function clearAll() {
+  if(!confirm("Sab clear kar dein?")) return;
+  orders = []; planResult = null;
+  renderOrderTable();
+  document.getElementById("plan-empty").style.display="block";
+  document.getElementById("plan-content").style.display="none";
+  updateTotQty();
+  toast("Cleared 🗑");
+}
+
+function updateTotQty() {
+  const tot = orders.reduce((s,r)=>s+(+r.orderqty||0),0);
+  document.getElementById("h-totqty").textContent = tot.toFixed(3);
+}
+
+// ── ADD ROW ────────────────────────────────────────
+function addRow() {
+  const gv = id => document.getElementById(id).value;
+  const gn = id => +document.getElementById(id).value || 0;
+  const row = {
+    saleorder: gv("f-saleorder"),
+    pos:       gn("f-pos"),
+    length:    gn("f-length"),
+    width:     gn("f-width"),
+    core:      gn("f-core"),
+    opt:       gn("f-opt"),
+    roll:      gn("f-roll"),
+    bal:       gn("f-bal"),
+    orderqty:  gn("f-orderqty"),
+    plannedqty:gn("f-plannedqty"),
+    qtyroll:   gn("f-qtyroll"),
+    material:  gv("f-material"),
+    customer:  gv("f-customer"),
+  };
+  if(!row.width){ toast("Width required!","err"); return; }
+  orders.push(row);
+  renderOrderTable();
+  updateTotQty();
+  // auto-increment pos
+  document.getElementById("f-pos").value = (orders.filter(r=>r.saleorder===row.saleorder).length)*10;
+  toast(`Row added (Width: ${row.width}) ✅`);
+}
+
+function removeRow(i) {
+  orders.splice(i,1);
+  renderOrderTable();
+  updateTotQty();
+}
+
+function renderOrderTable() {
+  document.getElementById("row-count").textContent = orders.length;
+  const tbody = document.getElementById("order-tbody");
+  tbody.innerHTML = orders.map((r,i)=>`
+    <tr>
+      <td class="td-blue">${r.saleorder}</td>
+      <td class="td-blue">${r.pos}</td>
+      <td class="td-pink">${r.length}</td>
+      <td class="td-green" style="font-weight:700;color:var(--warn)">${r.width}</td>
+      <td class="td-pink">${r.core}</td>
+      <td class="td-pink">${r.opt}</td>
+      <td style="background:#002200;color:#7fff00;font-weight:700;font-family:'Share Tech Mono'">${r.roll}</td>
+      <td class="td-green">${r.bal}</td>
+      <td class="td-green" style="opacity:0.6;color:#aaddff">${(+r.orderqty).toFixed(3)}</td>
+      <td style="background:#002200;color:#7fff00;font-weight:700;font-family:'Share Tech Mono'">${(+r.plannedqty).toFixed(3)}</td>
+      <td class="td-green">${(+r.qtyroll).toFixed(3)}</td>
+      <td class="td-pink">${r.material}</td>
+      <td class="td-blue" style="color:#ffdd88">${r.customer||'—'}</td>
+      <td><button class="btn btn-danger" style="padding:2px 8px;font-size:10px" onclick="removeRow(${i})">✕</button></td>
+    </tr>`).join("");
+}
+
+// ── PLANNING ALGORITHM ─────────────────────────────
+// SAP-style: pack widths into Jumbo width using sets
+// Each "set" = one pass through the slitter
+// Widths assigned to slots (1..maxNoSlit) per set
+// Target: fill jumbo width as efficiently as possible
+// Multiple sets if needed (like SAP shows multiple rows in grid)
+
+function runPlanning() {
+  if(!orders.length){ toast("Pehle rows add karo!","warn"); return; }
+  updateSettings();
+
+  const jumbo = SETTINGS.jumboWidth;
+  const maxSlits = SETTINGS.maxNoSlit;
+  const machineType = document.getElementById("s-machine-type")?.value || "secondary";
+  const isPrimary = machineType === "primary";
+
+  // Sync MRP with machine type auto
+  if(isPrimary && SETTINGS.mrp !== "001") {
+    document.getElementById("s-mrp").value = "001";
+    SETTINGS.mrp = "001";
+  } else if(!isPrimary && SETTINGS.mrp !== "002") {
+    document.getElementById("s-mrp").value = "002";
+    SETTINGS.mrp = "002";
+  }
+
+  // ── VALIDATION 1: Different Product Code — HARD BLOCK ──
+  const productCodes = [...new Set(orders.map(o => (o.material||"").trim().toUpperCase()))].filter(Boolean);
+  if(productCodes.length > 1) {
+    if(isPrimary) {
+      // Primary: allow ONLY if the difference is 3-inch vs 6-inch core (same base material)
+      // Check: strip trailing digit from product code and compare base
+      const baseCodes = [...new Set(productCodes.map(c => c.replace(/[36]"?$/i,"").trim()))];
+      const onlyCoreVariant = baseCodes.length === 1;
+      if(!onlyCoreVariant) {
+        alert(
+          `🚫 PLANNING BLOCKED!\n\nAlag-alag Product Code mix NAHI ho sakta:\n${productCodes.join(", ")}\n\nPrimary Machine mein sirf 3-inch + 6-inch core (SAME product) allowed hai.\nAlag product codes NAHI aane chahiye.\n\nKripya sirf ek product code ke orders rakhein!`
+        );
+        toast("Planning blocked! Same product code rakhein ❌","err");
+        return;
+      }
+    } else {
+      // Secondary machine: STRICTLY block
+      alert(
+        `🚫 PLANNING BLOCKED!\n\nAlag-alag Product Code planning ALLOWED NAHI hai:\n${productCodes.join(", ")}\n\nSecondary Machine mein:\n❌ Alag Product Code ek set mein NAHI aa sakte\n\nKripya SIRF EK product code ke orders select karein!`
+      );
+      toast("Planning blocked! Alag product code select na karein ❌","err");
+      return;
+    }
+  }
+
+  // ── VALIDATION 2: Length difference check (>2000 = HARD BLOCK, not just warning) ──
+  const lengths = orders.map(o => +o.length || 0).filter(l => l > 0);
+  if(lengths.length > 1) {
+    const maxLen = Math.max(...lengths);
+    const minLen = Math.min(...lengths);
+    const diff = maxLen - minLen;
+    if(diff > 2000) {
+      const problematic = orders.filter(o => {
+        const l = +o.length;
+        return l === maxLen || l === minLen;
+      }).map(o => `${o.saleorder} (${o.length}m)`).join(", ");
+      alert(
+        `🚫 PLANNING BLOCKED — LENGTH DIFFERENCE TOO HIGH!\n\n` +
+        `Max Length: ${maxLen} m\nMin Length: ${minLen} m\nDifference: ${diff} m\n\n` +
+        `Maximum allowed difference: 2000 m\n\nProblematic orders: ${problematic}\n\n` +
+        `Kripya 2000m se zyada length difference wale orders alag-alag plan karein!`
+      );
+      toast("Planning blocked! Length difference > 2000m ❌","err");
+      return;
+    }
+  }
+
+  // ── VALIDATION 3: Primary machine — 3" and 6" core CANNOT be in same set ──
+  // (They are planned together but each core type gets its OWN separate set)
+  // Secondary machine: 3" and 6" can NEVER be together in any plan
+  const cores = [...new Set(orders.map(o => +o.core || 6))];
+  const hasMixedCore = cores.length > 1;
+  if(hasMixedCore && !isPrimary) {
+    alert(
+      `🚫 PLANNING BLOCKED!\n\nSecondary Machine mein 3-inch aur 6-inch core ek saath plan NAHI ho sakte!\n\nDetected cores: ${cores.join(", ")}\n\nKripya sirf ek core size ke orders rakhein ya Primary Machine select karein!`
+    );
+    toast("Planning blocked! Mixed core on Secondary ❌","err");
+    return;
+  }
+
+  // ── SAME WIDTH AUTO-DIFFERENTIATION ──
+  // If two different orders have same width → add .1, .2 suffix to display width
+  // but keep actual width same for planning math
+  const widthCounts = {};
+  orders.forEach(r => {
+    const w = +r.width;
+    widthCounts[w] = (widthCounts[w]||0) + 1;
+  });
+  // Assign display widths with .1 .2 etc suffix for duplicates
+  const widthCounter = {};
+  orders.forEach(r => {
+    const w = +r.width;
+    if(widthCounts[w] > 1) {
+      widthCounter[w] = (widthCounter[w]||0) + 1;
+      r._displayWidth = w === Math.round(w) ? (w + widthCounter[w]*0.1).toFixed(1) : r.width;
+    } else {
+      r._displayWidth = String(w);
+    }
+  });
+
+  // Build cut list
+  let cuts = [];
+  orders.forEach((r,origIdx) => {
+    const numCuts = Math.max(1, +r.roll||1);
+    for(let i=0;i<numCuts;i++){
+      cuts.push({ width: +r.width, displayWidth: r._displayWidth, origIdx, saleorder:r.saleorder, pos:r.pos, material:r.material, customer:r.customer||"", core: +r.core||6 });
+    }
+  });
+
+  cuts.sort((a,b) => b.width - a.width);
+
+  // ── PRIMARY MACHINE: 3-inch and 6-inch in SEPARATE sets ──
+  // Plan them separately but show both in one run
+  let sets = [];
+  if(isPrimary && hasMixedCore) {
+    // Separate cuts by core
+    const cuts3 = cuts.filter(c => c.core === 3);
+    const cuts6 = cuts.filter(c => c.core !== 3);
+
+    const packCuts = (cutList) => {
+      let localSets = [];
+      cutList.forEach(cut => {
+        let placed = false;
+        for(let s of localSets) {
+          if(s.slots.length < maxSlits && s.usedWidth + cut.width <= jumbo) {
+            s.slots.push(cut); s.usedWidth += cut.width; placed = true; break;
+          }
+        }
+        if(!placed) localSets.push({ slots:[cut], usedWidth: cut.width });
+      });
+      return localSets;
+    };
+
+    const sets3 = packCuts(cuts3).map(s => ({...s, coreLabel:"3\""}));
+    const sets6 = packCuts(cuts6).map(s => ({...s, coreLabel:"6\""}));
+    sets = [...sets3, ...sets6];
+  } else {
+    // ── ENHANCED PACKING: Maximize sets by preferring NEW set over existing same-sum set ──
+    // If adding a cut to an existing set would create the SAME total sum as another existing set
+    // or if a new set can be formed, prefer creating a new set (more sets = more production flexibility)
+    cuts.forEach(cut => {
+      let placed = false;
+      let bestSetIdx = -1;
+      let bestScore = -Infinity;
+
+      for(let si=0; si<sets.length; si++) {
+        const s = sets[si];
+        if(s.slots.length < maxSlits && s.usedWidth + cut.width <= jumbo) {
+          const newSum = s.usedWidth + cut.width;
+          // Prefer sets that after adding will NOT match any existing set's sum
+          // Also prefer sets that are closer to jumbo (higher utilization)
+          const wouldDupSum = sets.some((os, osi) => osi !== si && os.usedWidth === newSum);
+          const utilScore = newSum / jumbo;
+          // Score: prefer non-duplicate sum, and higher utilization
+          const score = (wouldDupSum ? 0 : 1000) + utilScore * 100 - si; // slight preference for later sets to spread
+          if(score > bestScore) { bestScore = score; bestSetIdx = si; }
+        }
+      }
+
+      if(bestSetIdx >= 0) {
+        sets[bestSetIdx].slots.push(cut);
+        sets[bestSetIdx].usedWidth += cut.width;
+        placed = true;
+      }
+
+      if(!placed) sets.push({ slots:[cut], usedWidth: cut.width });
+    });
+
+    // ── POST-PROCESS: Split sets with duplicate usedWidth into separate sets ──
+    // Group sets by usedWidth, if more than 1 set has same usedWidth, they stay separate (already handled above)
+    // Additional pass: try to break up any set that has same sum as another by extracting its largest cut
+    let changed = true;
+    let passes = 0;
+    while(changed && passes < 10) {
+      changed = false; passes++;
+      const sumCounts = {};
+      sets.forEach((s,i) => { sumCounts[s.usedWidth] = (sumCounts[s.usedWidth]||[]).concat(i); });
+      // For each usedWidth that appears in 2+ sets, they're already separate — good
+      // But check if any single set contains cuts that could form 2 sets
+      for(let si=0; si<sets.length; si++) {
+        const s = sets[si];
+        if(s.slots.length >= 2) {
+          // Try splitting: take smallest cut out and make a new set if it helps avoid dup sum
+          // Find a cut that when removed would leave a non-dup sum AND the cut itself can start a new set
+          for(let ci=0; ci<s.slots.length; ci++) {
+            const cut = s.slots[ci];
+            const newSum = s.usedWidth - cut.width;
+            const newSetSum = cut.width;
+            // Check if splitting helps (new sum won't duplicate existing)
+            const newSumDup = sets.some((os,oi) => oi !== si && os.usedWidth === newSum);
+            const canAddToExisting = sets.some((os,oi) => oi !== si && os.slots.length < maxSlits && os.usedWidth + cut.width <= jumbo);
+            // Only split if: existing sets are getting too long or there's a duplicate sum issue
+            if(s.slots.length > maxSlits * 0.7 && !canAddToExisting) {
+              // Extract this cut to a new set
+              s.slots.splice(ci, 1);
+              s.usedWidth -= cut.width;
+              sets.push({ slots:[cut], usedWidth: cut.width, coreLabel: s.coreLabel||"" });
+              changed = true;
+              break;
+            }
+          }
+          if(changed) break;
+        }
+      }
+    }
+  }
+
+  // Build planResult
+  planResult = orders.map((r, origIdx) => {
+    const assignedSlots = [];
+    sets.forEach((s, setIdx) => {
+      s.slots.forEach((slot, slotPos) => {
+        if(slot.origIdx === origIdx) assignedSlots.push({ setIdx, slotPos: slotPos+1 });
+      });
+    });
+    const numAssigned = assignedSlots.length;
+    const slitWidth = numAssigned > 0 ? (+r.width * numAssigned) : 0;
+    return { ...r, assignedSlots, numAssigned, slitWidth };
+  });
+
+  // Build results summary - keep EACH set separate (same sum = different rows)
+  const resultsRows = sets.map((s, setIdx) => {
+    const off = jumbo - s.usedWidth;
+    return { slitWidth: s.usedWidth, off, sets:1, trim:0, totOff:off, coreLabel: s.coreLabel||"", setIdx };
+  });
+
+  _planSets = sets;
+  renderPlanView(sets, resultsRows);
+  switchTab("plan", null);
+
+  // AUTO SAVE TO HISTORY after each successful plan run
+  autoSavePlanToHistory();
+
+  toast(`Optimization complete! ${sets.length} set(s) ✅` + (isPrimary && hasMixedCore ? ` (3" + 6" separate)` : ""));
+  setTimeout(checkDuplicateOnRun, 400);
+}
+
+// ── RENDER PLAN VIEW ───────────────────────────────
+function renderPlanView(sets, resultsRows) {
+  document.getElementById("plan-empty").style.display="none";
+  document.getElementById("plan-content").style.display="block";
+
+  const jumbo = SETTINGS.jumboWidth;
+  const maxSlots = SETTINGS.maxNoSlit;
+
+  document.getElementById("p-extra").textContent = SETTINGS.extra;
+  document.getElementById("p-rw").textContent = jumbo;
+  document.getElementById("p-job").textContent = SETTINGS.salesDoc;
+  document.getElementById("p-mrp").textContent = SETTINGS.mrp;
+  document.getElementById("p-maxno").textContent = maxSlots;
+
+  const totalPlanned = planResult.reduce((s,r)=>s+(+r.plannedqty||0),0);
+  const totalOrders  = planResult.length;
+  const bestSet      = sets.reduce((best,s) => s.usedWidth > best ? s.usedWidth : best, 0);
+  const worstOff     = jumbo - sets.reduce((best,s) => s.usedWidth < best ? s.usedWidth : best, jumbo);
+  const statusCls    = (jumbo - worstOff)/jumbo > 0.95 ? "ok" : (jumbo - worstOff)/jumbo > 0.85 ? "warn" : "bad";
+
+  document.getElementById("stats-bar").innerHTML = `
+    <div class="stat-box"><div class="stat-val ok">${sets.length}</div><div class="stat-label">Total Sets</div></div>
+    <div class="stat-box"><div class="stat-val ok">${totalOrders}</div><div class="stat-label">Orders</div></div>
+    <div class="stat-box"><div class="stat-val ${statusCls}">${bestSet}</div><div class="stat-label">Max Slit Width</div></div>
+    <div class="stat-box"><div class="stat-val">${jumbo}</div><div class="stat-label">Jumbo Width</div></div>
+    <div class="stat-box"><div class="stat-val warn">${worstOff}</div><div class="stat-label">Max Off-cut</div></div>
+    <div class="stat-box"><div class="stat-val ok">${totalPlanned.toFixed(0)}</div><div class="stat-label">Tot Planned Qty</div></div>
+  `;
+
+  // Slot chip map
+  let chipHtml = "";
+  for(let s=1;s<=maxSlots;s++){
+    const used = sets.some(set => set.slots.length >= s);
+    chipHtml += `<div class="slot-chip ${used?'used':'empty'}">S${s}</div>`;
+  }
+  document.getElementById("slot-chip-row").innerHTML = chipHtml;
+
+  // SAP Slot Grid — EDITABLE, with core label + Roll + Bal columns
+  let gridHtml = `<thead><tr><th>Set</th><th>Core</th>`;
+  for(let c=1;c<=maxSlots;c++) gridHtml += `<th>${c}</th>`;
+  gridHtml += `<th>Slit W</th><th>Off</th><th style="color:#7fff00">Roll</th><th style="color:#ffd700">Bal</th><th style="color:#ff4444;font-size:9px">Del<br>Set</th></tr></thead><tbody>`;
+  sets.forEach((s, idx) => {
+    const coreLabel = s.coreLabel || "";
+    const setOrigIdxs = [...new Set(s.slots.filter(Boolean).map(sl=>sl.origIdx).filter(i=>i>=0))];
+    const setRoll = setOrigIdxs.reduce((sum,oi) => sum + (+orders[oi]?.roll||0), 0);
+    const setBal  = setOrigIdxs.reduce((sum,oi) => sum + (+orders[oi]?.bal||0), 0);
+    // Set column: show set number (1, 2, 3...) — SAP style
+    const setNumber = idx + 1;
+    // Core column: show actual core size number from order
+    const firstOrdIdx = setOrigIdxs[0];
+    const coreNum = firstOrdIdx !== undefined ? (orders[firstOrdIdx]?.core || coreLabel || 6) : (coreLabel || 6);
+    const coreDisplay = String(coreNum) === "3" || coreLabel === '3"' ? '3"' : '6"';
+    const coreColor = coreDisplay === '3"' ? 'var(--warn)' : 'var(--accent)';
+    gridHtml += `<tr><td class="sg-set" style="color:#ffd700;font-weight:700">${setNumber}</td><td class="sg-set" style="color:${coreColor};font-weight:700">${coreDisplay}</td>`;
+    for(let c=1;c<=maxSlots;c++){
+      const slot = s.slots[c-1];
+      if(slot) {
+        const dw = slot.displayWidth || slot.width;
+        const ord = slot.origIdx >= 0 ? orders[slot.origIdx] : null;
+        const tooltip = ord ? `SO: ${ord.saleorder} | Roll: ${ord.roll} | Bal: ${ord.bal}` : String(dw);
+        gridHtml += `<td class="sg-filled" title="${tooltip}">` +
+          `<div style="display:flex;align-items:center;gap:1px;justify-content:center">` +
+          `<input class="slot-edit" type="number" value="${slot.width}" onchange="recalcSetWidth(${idx},${c-1},this.value)" title="${tooltip}"/>` +
+          `<button onclick="deleteSlot(${idx},${c-1})" title="Width hatao" style="background:#cc2200;color:#fff;border:none;border-radius:2px;font-size:9px;padding:0 3px;cursor:pointer;line-height:16px;flex-shrink:0;font-weight:700">✕</button>` +
+          `</div></td>`;
+      } else {
+        gridHtml += `<td class="sg-empty"><button class="slot-add-btn" onclick="openSlotPicker(${idx},${c-1})" title="Click: Sales Order se width add karo">+</button></td>`;
+      }
+    }
+    const offVal = jumbo - s.usedWidth;
+    gridHtml += `<td class="sg-set" id="sw-${idx}">${s.usedWidth}</td>`;
+    gridHtml += `<td style="color:${offVal<0?'var(--danger)':offVal===0?'var(--green)':'var(--warn)'}" id="off-${idx}">${offVal}</td>`;
+    gridHtml += `<td style="color:#7fff00;font-weight:700;font-family:'Share Tech Mono'" id="roll-${idx}">${setRoll}</td>`;
+    gridHtml += `<td style="color:#ffd700;font-weight:700;font-family:'Share Tech Mono'" id="bal-${idx}">${setBal}</td>`;
+    gridHtml += `<td style="text-align:center"><button onclick="deleteEntireSet(${idx})" title="Poori set hatao" style="background:#880000;color:#fff;border:1px solid #ff4444;border-radius:4px;font-size:11px;padding:2px 7px;cursor:pointer;font-weight:700;font-family:'Rajdhani'">🗑 Del</button></td>`;
+    gridHtml += `</tr>`;
+  });
+  gridHtml += `</tbody>`;
+  document.getElementById("slot-grid-table").innerHTML = gridHtml;
+
+  // Full Plan Table — show display width with suffix
+  let thtml = `<table><thead><tr>
+    <th style="background:#1a3a5c;color:#7ad3ff">Sale Order</th>
+    <th style="background:#1a3a5c;color:#7ad3ff">Pos</th>
+    <th style="background:#2a0035;color:#ff99dd">Length</th>
+    <th style="background:#2a0035;color:#ff99dd">Width</th>
+    <th style="background:#00b36622;color:#7fff00">Display W</th>
+    <th style="background:#2a0035;color:#ff99dd">Core</th>
+    <th style="background:#2a0035;color:#ff99dd">Roll</th>
+    <th style="background:#2a0035;color:#ff99dd">Bal</th>
+    <th style="background:#003020;color:#aaffcc">OrderQty</th>
+    <th style="background:#003020;color:#aaffcc">PlannedQty</th>
+    <th style="background:#003020;color:#aaffcc">Qty/Roll</th>
+    <th style="background:#2a0035;color:#ff99dd">Product Code</th>
+    <th style="background:#1a3a5c;color:#ffdd88">Customer</th>
+    <th style="background:#332200;color:var(--warn)">Assigned</th>
+    <th style="background:#332200;color:var(--warn)">Slit Width</th>
+  </tr></thead><tbody>`;
+
+  planResult.forEach(r => {
+    const dw = r._displayWidth || r.width;
+    const isDupW = String(dw) !== String(+r.width);
+    thtml += `<tr>
+      <td class="td-blue">${r.saleorder}</td>
+      <td class="td-blue">${r.pos}</td>
+      <td class="td-pink">${r.length}</td>
+      <td class="td-green" style="color:var(--warn);font-weight:700">${r.width}</td>
+      <td style="background:#002200;color:#7fff00;font-weight:700;font-family:'Share Tech Mono'">${dw}${isDupW?'<span style="color:#ff6b35;font-size:9px"> ★dup</span>':''}</td>
+      <td class="td-pink">${r.core}</td>
+      <td class="td-green">${r.roll}</td>
+      <td class="td-green">${r.bal}</td>
+      <td class="td-green">${(+r.orderqty).toFixed(3)}</td>
+      <td class="td-green">${(+r.plannedqty).toFixed(3)}</td>
+      <td class="td-green">${(+r.qtyroll).toFixed(3)}</td>
+      <td class="td-pink">${r.material}</td>
+      <td class="td-blue" style="color:#ffdd88">${r.customer||'—'}</td>
+      <td style="background:#332200;color:var(--warn);font-weight:700;font-family:'Share Tech Mono'">${r.numAssigned}</td>
+      <td style="background:#332200;color:var(--accent);font-weight:700;font-family:'Share Tech Mono'">${r.slitWidth}</td>
+    </tr>`;
+  });
+  thtml += `</tbody></table>`;
+  document.getElementById("plan-table-wrap").innerHTML = thtml;
+
+  // Results table - Grouped by Slit Width
+  let rtHtml = "";
+  const groupedResults = {};
+  sets.forEach((s, idx) => {
+    const key = s.usedWidth + (s.coreLabel || "");
+    if (!groupedResults[key]) {
+      groupedResults[key] = { 
+        slitWidth: s.usedWidth, 
+        off: jumbo - s.usedWidth, 
+        sets: 0, 
+        coreLabel: s.coreLabel || "",
+        totalJumboQty: 0
+      };
+    }
+    groupedResults[key].sets += 1;
+    const setOrderIdxs = new Set(s.slots.filter(Boolean).map(sl => sl.origIdx).filter(i => i >= 0));
+    groupedResults[key].totalJumboQty += [...setOrderIdxs].reduce((sum, oi) => sum + (+orders[oi]?.plannedqty || 0), 0);
+  });
+
+  Object.values(groupedResults).forEach(res => {
+    const pct = ((res.slitWidth / jumbo) * 100).toFixed(1);
+    rtHtml += `<tr>
+      <td class="r-slit">${res.slitWidth}${res.coreLabel ? ` <span style="color:#ffd700;font-size:9px">${res.coreLabel}</span>` : ""}</td>
+      <td class="r-off">${res.off}</td>
+      <td class="r-sets">${res.sets}</td>
+      <td class="r-trim">—</td>
+      <td class="r-totoff">${res.off * res.sets}</td>
+      <td class="r-jumbo">${jumbo}</td>
+      <td class="r-qty">${res.totalJumboQty.toFixed(3)}</td>
+      <td style="color:${pct > 95 ? 'var(--green)' : pct > 85 ? 'var(--warn)' : 'var(--danger)'};">${pct}%</td>
+    </tr>`;
+  });
+  document.getElementById("results-tbody").innerHTML = rtHtml;
+
+  const totalSlitPrd = sets.reduce((s,set)=>s+set.usedWidth,0);
+  document.getElementById("r-sltprd-val").textContent = totalSlitPrd;
+  document.getElementById("r-jumboprd-val").textContent = (totalSlitPrd/1000).toFixed(3);
+  document.getElementById("h-sltprd").textContent = totalSlitPrd;
+  document.getElementById("h-jumboprd").textContent = (totalSlitPrd/1000).toFixed(3);
+  updateTotQty();
+}
+
+// ── UPLOAD ─────────────────────────────────────────
+let uploadedRows = [];    // parsed objects from Excel
+let filteredRows = [];    // currently visible after filters
+let selectedIdxs = new Set(); // indices into uploadedRows
+let uploadHeaders = [];   // actual column headers from file
+
+function handleDrop(e) {
+  e.preventDefault();
+  document.getElementById("upload-zone").classList.remove("drag");
+  const file = e.dataTransfer.files[0];
+  if(file) processFile(file);
+}
+function handleFileUpload(e) { processFile(e.target.files[0]); }
+
+function processFile(file) {
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    const data = new Uint8Array(e.target.result);
+    const wb = XLSX.read(data,{type:'array'});
+    const ws = wb.Sheets[wb.SheetNames[0]];
+    const json = XLSX.utils.sheet_to_json(ws,{header:1,defval:""});
+
+    // Detect headers from row 0
+    const rawHeaders = json[0] || [];
+    uploadHeaders = rawHeaders.map(h => String(h).trim());
+
+    // Parse data rows (skip header row)
+    uploadedRows = [];
+    json.slice(1).forEach((row, i) => {
+      if(!row[0] && !row[1]) return; // skip fully empty
+      const obj = {};
+      uploadHeaders.forEach((h, ci) => { obj[h] = row[ci] ?? ""; });
+      obj._idx = i;
+      uploadedRows.push(obj);
+    });
+
+    uploadedRaw = json; // keep for legacy compat
+    selectedIdxs = new Set();
+
+    // ── Detect which planning columns were found ──
+    const h = uploadHeaders;
+    const findCol = (keywords) => {
+      for(const kw of keywords){
+        const idx = h.findIndex(x => x.toLowerCase().includes(kw.toLowerCase()));
+        if(idx >= 0) return h[idx];
+      }
+      return null;
+    };
+    const pendingRollCol  = findCol(["pending roll","bal roll","balance roll","remaining roll","pend roll","roll bal","rolls pending","rolls bal"]);
+    const pendingQtyCol   = findCol(["pending qty","bal qty","balance qty","remaining qty","pend qty","qty bal","qty pending","qty remaining","pending quantity","balance quantity"]);
+    const orderRollCol    = findCol(["no of roll","no. of roll","total roll"]);
+    const orderQtyCol     = findCol(["order qty","orderqty","order quantity","quantity ordered"]);
+
+    const colInfo = document.getElementById("col-detect-info");
+    if(colInfo) {
+      let msg = "🔍 Detected: ";
+      const parts = [];
+      if(pendingRollCol)  parts.push(`<span style="color:#7fff00">✅ Pending Roll → "${pendingRollCol}"</span>`);
+      else if(orderRollCol) parts.push(`<span style="color:#ffd700">⚠ No Pending Roll found — using generic roll column</span>`);
+      else parts.push(`<span style="color:#ff8888">❌ No Roll column found — defaulting to 1</span>`);
+
+      if(pendingQtyCol)   parts.push(`<span style="color:#7fff00">✅ Pending Qty → "${pendingQtyCol}"</span>`);
+      else if(orderQtyCol) parts.push(`<span style="color:#ffd700">⚠ No Pending Qty — using Order Qty as reference</span>`);
+
+      if(orderRollCol)    parts.push(`<span style="color:#ff6b35">❌ "${orderRollCol}" IGNORED (Order Roll)</span>`);
+      if(orderQtyCol && !pendingQtyCol) parts.push(`<span style="color:#ff9966">"${orderQtyCol}" = reference only</span>`);
+
+      colInfo.innerHTML = msg + parts.join(" &nbsp;|&nbsp; ");
+    }
+
+    document.getElementById("upload-status").innerHTML =
+      `<div class="alert alert-success">✅ File loaded: ${file.name} — ${uploadedRows.length} rows found</div>`;
+    document.getElementById("upload-filter-card").style.display = "block";
+
+    buildFilterTable(uploadedRows);
+    toast(`File loaded: ${file.name} (${uploadedRows.length} rows) ✅`);
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+// Map OPM headers to internal keys
+function mapRow(obj) {
+  // Try to auto-detect column positions by header name
+  const h = uploadHeaders;
+  const get = (names) => {
+    for(const n of names){
+      const idx = h.findIndex(x => x.toLowerCase().includes(n.toLowerCase()));
+      if(idx >= 0) return obj[h[idx]];
+    }
+    return "";
+  };
+
+  // Smart material detection: prefer columns named "material" or "micron" or "film type"
+  // Avoid columns that look like dates or emails (e.g. "EMAIL DT")
+  const matRaw = String(get(["material","micron","film","grade","type of film","product"]) || "");
+  // Customer: prefer "customer name", "cust", "party" columns
+  const custRaw = String(get(["customer name","cust name","party name","customer","cust","party","buyer"]) || "");
+  
+  // If matRaw looks like an email/date string, swap or clear it
+  const looksLikeEmail = matRaw.toLowerCase().includes("email") || matRaw.toLowerCase().includes("dt:") || matRaw.toLowerCase().includes("@");
+  const finalMaterial = looksLikeEmail ? (custRaw || matRaw) : (matRaw || custRaw);
+  // Customer: use custRaw if available, else derive from material
+  const finalCustomer = custRaw && !custRaw.toLowerCase().includes("email") && !custRaw.toLowerCase().includes("dt:") 
+    ? custRaw 
+    : (looksLikeEmail ? "" : custRaw);
+
+  // ── PRIORITY RULE ──────────────────────────────────────────────────────────
+  // Roll planning: USE "Pending Roll" / "Balance Roll" / "Bal Roll"
+  //               IGNORE "No of Roll" / "Total Roll" (order quantity roll)
+  // Qty planning:  USE "Pending Qty" / "Balance Qty" / "Remaining Qty"
+  //               IGNORE "Order Qty" / "Total Qty" (original order quantity)
+  // ──────────────────────────────────────────────────────────────────────────
+
+  // PENDING ROLL — preferred source for "how many rolls to cut"
+  const pendingRoll = +get([
+    "pending roll","bal roll","balance roll","remaining roll",
+    "pend roll","pend. roll","roll bal","roll balance",
+    "rolls pending","rolls bal","rolls remaining"
+  ]) || 0;
+
+  // Fallback: if no pending roll column found, use generic roll column
+  // but SKIP columns that clearly mean "original order rolls"
+  const genericRoll = (() => {
+    const skipWords = ["no of roll","no. of roll","total roll","order roll","ordered roll"];
+    for(const n of ["bal roll","roll","rolls"]){
+      const idx = h.findIndex(x => {
+        const xl = x.toLowerCase();
+        // must contain 'roll' but not be an "order" roll column
+        return xl.includes(n.toLowerCase()) && !skipWords.some(sw => xl.includes(sw));
+      });
+      if(idx >= 0) return +obj[h[idx]] || 0;
+    }
+    return 1;
+  })();
+
+  const finalRoll = pendingRoll > 0 ? pendingRoll : genericRoll || 1;
+
+  // PENDING QTY — preferred source for quantity
+  const pendingQty = +get([
+    "pending qty","bal qty","balance qty","remaining qty",
+    "pend qty","pend. qty","qty bal","qty balance",
+    "qty pending","qty remaining","pending quantity","balance quantity"
+  ]) || 0;
+
+  // ORDER QTY — stored for reference/display only, NOT used for planning rolls
+  const orderQtyVal = +get([
+    "orderqty","order qty","quantity ordered","order quantity"
+  ]) || 0;
+
+  const plannedQtyVal = +get([
+    "plannedqty","planned qty","planned quantity","order status"
+  ]) || 0;
+
+  // For planning: use pendingQty if available, else plannedQty, else orderQty
+  const planQty = pendingQty > 0 ? pendingQty : (plannedQtyVal > 0 ? plannedQtyVal : orderQtyVal);
+
+  return {
+    saleorder:  String(get(["saleorder","sale order","so no","order no","so"]) || ""),
+    pos:        +get(["pos","position","item no","line"]) || 10,
+    length:     (() => {
+      // Priority: "Ordered Length" > "Slit Length" > "Length" (but SKIP "Acceptable Min-Max Length")
+      const lengthNames = ["ordered length","slit length","length(m)","length (m)","length","len"];
+      const skipWords = ["min","max","acceptable","min-max"];
+      for(const n of lengthNames){
+        const idx = h.findIndex(x => {
+          const xl = x.toLowerCase();
+          return xl.includes(n.toLowerCase()) && !skipWords.some(sw => xl.includes(sw));
+        });
+        if(idx >= 0) {
+          const raw = String(obj[h[idx]] || "");
+          // Handle range format like "21300-15000" → take the first (max) number
+          const rangeMatch = raw.match(/^(\d+)\s*[-–]\s*(\d+)$/);
+          if(rangeMatch) return Math.max(+rangeMatch[1], +rangeMatch[2]);
+          const val = +raw;
+          if(val > 0) return val;
+        }
+      }
+      // Fallback: try "Acceptable Min-Max Length" and extract max value
+      const mmIdx = h.findIndex(x => x.toLowerCase().includes("min") && x.toLowerCase().includes("max") && x.toLowerCase().includes("length"));
+      if(mmIdx >= 0) {
+        const raw = String(obj[h[mmIdx]] || "");
+        const rangeMatch = raw.match(/(\d+)\s*[-–]\s*(\d+)/);
+        if(rangeMatch) return Math.max(+rangeMatch[1], +rangeMatch[2]);
+        const val = +raw;
+        if(val > 0) return val;
+      }
+      return 18000;
+    })(),
+    width:      +get(["width","wid","width(mm)","width (mm)"]) || 0,
+    core:       +get(["core id","core","core size"]) || 6,
+    opt:        +get(["opt","dyne","dyne value","priority"]) || 0,
+    roll:       finalRoll,          // ← Pending Roll (not Order Roll)
+    bal:        +get(["bal","balance","remaining"]) || 0,
+    orderqty:   orderQtyVal,        // ← stored for display only
+    plannedqty: planQty,            // ← Pending Qty used for planning
+    qtyroll:    +get(["qty/roll","qtyroll","qty per roll","quantity per roll"]) || 0,
+    material:   finalMaterial,
+    customer:   finalCustomer,
+    _pendingQty:  pendingQty,       // raw pending qty for info display
+    _pendingRoll: pendingRoll,      // raw pending roll for info display
+  };
+}
+
+function buildFilterTable(rows) {
+  filteredRows = rows;
+  // Build header row from actual file headers
+  const hdr = document.getElementById("upload-tbl-header");
+  hdr.innerHTML = `<th><input type="checkbox" id="chk-all" onchange="toggleSelectAll(this.checked)" style="accent-color:var(--accent)"/></th>` +
+    uploadHeaders.map(h => `<th>${h}</th>`).join("");
+
+  renderFilterTable();
+}
+
+function renderFilterTable() {
+  const tbody = document.getElementById("upload-tbl-body");
+  const selBadge = document.getElementById("sel-count-badge");
+
+  if(!filteredRows.length){
+    tbody.innerHTML = `<tr><td colspan="${uploadHeaders.length+1}" style="color:var(--muted);padding:16px">No rows match filters</td></tr>`;
+    document.getElementById("filter-count-label").textContent = "0 rows visible";
+    selBadge.textContent = `${selectedIdxs.size} selected`;
+    return;
+  }
+
+  tbody.innerHTML = filteredRows.map((row, fi) => {
+    const checked = selectedIdxs.has(row._idx);
+    const rowCls = checked ? "sel-row" : "";
+    const cells = uploadHeaders.map(h => {
+      const v = row[h];
+      const hl = h.toLowerCase();
+      let style = "";
+      if(hl.includes("width")) style = "color:#aaffcc;font-weight:700";
+      else if(hl.includes("saleorder")||hl.includes("sale order")) style = "color:#ffdd88";
+      else if(hl.includes("material")||hl.includes("customer")) style = "color:#ffb3d1";
+      return `<td style="${style}">${v}</td>`;
+    }).join("");
+    return `<tr class="${rowCls}" onclick="toggleRow(${row._idx},this)">
+      <td onclick="event.stopPropagation()"><input type="checkbox" class="sel-check" ${checked?"checked":""} onchange="toggleRow(${row._idx},null,this.checked)"/></td>
+      ${cells}
+      <td onclick="event.stopPropagation()"><button class="btn btn-sap" style="padding:2px 8px;font-size:10px;white-space:nowrap" onclick="fillFormFromRow(${row._idx})">📋 Fill Form</button></td>
+    </tr>`;
+  }).join("");
+
+  document.getElementById("filter-count-label").textContent =
+    `Showing ${filteredRows.length} of ${uploadedRows.length} rows`;
+  selBadge.textContent = `${selectedIdxs.size} selected`;
+  // sync select-all checkbox
+  const chkAll = document.getElementById("chk-all");
+  if(chkAll) chkAll.checked = filteredRows.length > 0 && filteredRows.every(r => selectedIdxs.has(r._idx));
+  // Update preview panel
+  updateSelPreview();
+}
+
+function toggleRow(origIdx, trEl, forceVal) {
+  const val = forceVal !== undefined ? forceVal : !selectedIdxs.has(origIdx);
+  if(val) selectedIdxs.add(origIdx);
+  else selectedIdxs.delete(origIdx);
+  renderFilterTable();
+}
+
+function toggleSelectAll(checked) {
+  filteredRows.forEach(r => { if(checked) selectedIdxs.add(r._idx); else selectedIdxs.delete(r._idx); });
+  renderFilterTable();
+}
+
+function applyFilters() {
+  const so    = document.getElementById("fl-saleorder").value.trim().toLowerCase();
+  const w     = +document.getElementById("fl-width").value || 0;
+  const mat   = document.getElementById("fl-material").value.trim().toLowerCase();
+  const micEl = document.getElementById("fl-micron");
+  const mic   = micEl ? micEl.value.trim() : "";
+  const minW  = +document.getElementById("fl-minwidth").value || 0;
+  const maxW  = +document.getElementById("fl-maxwidth").value || Infinity;
+  const lenEl = document.getElementById("fl-length");
+  const lenF  = lenEl ? +lenEl.value || 0 : 0;
+
+  // Detect column indices
+  const wIdx   = uploadHeaders.findIndex(h => h.toLowerCase().includes("width"));
+  const soIdx  = uploadHeaders.findIndex(h => h.toLowerCase().includes("saleorder")||h.toLowerCase().includes("sale order")||h.toLowerCase().includes("order no")||h.toLowerCase().includes("sale order number"));
+  const matIdx = uploadHeaders.findIndex(h => h.toLowerCase().includes("material")||h.toLowerCase().includes("product code")||h.toLowerCase().includes("product"));
+  const micIdx = uploadHeaders.findIndex(h => h.toLowerCase().includes("micron")||h.toLowerCase() === "mic"||h.toLowerCase().includes("thickness")||h.toLowerCase() === "microns");
+  const lenIdx = uploadHeaders.findIndex(h => h.toLowerCase().includes("length")||h.toLowerCase() === "len");
+
+  filteredRows = uploadedRows.filter(row => {
+    const rowW   = wIdx  >= 0 ? +row[uploadHeaders[wIdx]]  : 0;
+    const rowSO  = soIdx >= 0 ? String(row[uploadHeaders[soIdx]]).toLowerCase() : "";
+    const rowMat = matIdx >= 0 ? String(row[uploadHeaders[matIdx]]).toLowerCase() : "";
+    const rowLen = lenIdx >= 0 ? +row[uploadHeaders[lenIdx]] : 0;
+
+    if(so && !rowSO.includes(so)) return false;
+    if(w && rowW !== w) return false;
+    if(minW && rowW < minW) return false;
+    if(maxW !== Infinity && rowW > maxW) return false;
+    if(lenF && rowLen !== lenF) return false;
+
+    // Product Code filter (text search on material column)
+    if(mat && !rowMat.includes(mat)) return false;
+
+    // Micron filter — separate, numeric exact match
+    if(mic) {
+      const micNum = +mic;
+      if(micIdx >= 0) {
+        const rowMic = +row[uploadHeaders[micIdx]];
+        if(rowMic !== micNum) return false;
+      } else {
+        // extract number from material string
+        const matNums = rowMat.match(/\d+/g) || [];
+        if(!matNums.some(n => +n === micNum)) return false;
+      }
+    }
+
+    return true;
+  });
+  renderFilterTable();
+}
+
+function clearFilters() {
+  ["fl-saleorder","fl-width","fl-material","fl-micron","fl-minwidth","fl-maxwidth","fl-length"].forEach(id => {
+    const el = document.getElementById(id);
+    if(el) el.value = "";
+  });
+  filteredRows = uploadedRows;
+  renderFilterTable();
+}
+
+function importSelectedRows() {
+  if(!selectedIdxs.size){ toast("Pehle kuch rows select karo!","warn"); return; }
+  updateSettings(); // ensure MRP setting is current
+  const newRows = uploadedRows.filter(r => selectedIdxs.has(r._idx)).map(mapRow).filter(r => r.width > 0);
+  if(!newRows.length){ toast("Selected rows mein valid Width nahi mili!","err"); return; }
+
+  // Product Code conflict check before adding
+  const isPrimary = SETTINGS.mrp === "001";
+  const existingCodes = [...new Set(orders.map(o => (o.material||"").trim().toUpperCase()))].filter(Boolean);
+  const newCodes = [...new Set(newRows.map(r => (r.material||"").trim().toUpperCase()))].filter(Boolean);
+  const allCodes = [...new Set([...existingCodes, ...newCodes])];
+  if(allCodes.length > 1 && existingCodes.length > 0) {
+    const msg = isPrimary
+      ? `⚠ MRP RUN ALERT!\n\nExisting orders mein: ${existingCodes.join(", ")}\nAdd karne wale orders mein: ${newCodes.join(", ")}\n\nAlag Product Code mix ho raha hai!\nPrimary machine (MRP 001) mein 3"/6" core allowed hai, lekin different product code nahi.\nKya phir bhi add karna hai?`
+      : `🚫 BLOCKED!\n\nExisting orders mein: ${existingCodes.join(", ")}\nAdd karne wale orders mein: ${newCodes.join(", ")}\n\nSecondary machine mein alag product code allowed NAHI hai!\nSirf same product code ke orders add karein.`;
+    if(isPrimary) {
+      if(!confirm(msg)) { toast("Import cancelled ❌","err"); return; }
+    } else {
+      alert(msg);
+      toast("Import blocked — alag product code! ❌","err");
+      return;
+    }
+  }
+
+  orders.push(...newRows);
+  renderOrderTable();
+  updateTotQty();
+  switchTab("orders", null);
+  // Auto-fill form with the LAST selected row details
+  const last = newRows[newRows.length - 1];
+  document.getElementById("f-saleorder").value  = last.saleorder || "";
+  document.getElementById("f-pos").value        = last.pos || 10;
+  document.getElementById("f-length").value     = last.length || 18000;
+  document.getElementById("f-width").value      = last.width || "";
+  document.getElementById("f-core").value       = last.core || 6;
+  document.getElementById("f-opt").value        = last.opt || 0;
+  document.getElementById("f-roll").value       = last.roll || 1;
+  document.getElementById("f-bal").value        = last.bal || 0;
+  document.getElementById("f-orderqty").value   = last.orderqty || 0;
+  document.getElementById("f-plannedqty").value = last.plannedqty || 0;
+  document.getElementById("f-qtyroll").value    = last.qtyroll || 0;
+  document.getElementById("f-material").value   = last.material || "";
+  document.getElementById("f-customer").value   = last.customer || "";
+  toast(`${newRows.length} rows added to planning ✅`);
+}
+
+function replaceWithSelected() {
+  if(!selectedIdxs.size){ toast("Pehle kuch rows select karo!","warn"); return; }
+  const newRows = uploadedRows.filter(r => selectedIdxs.has(r._idx)).map(mapRow).filter(r => r.width > 0);
+  if(!newRows.length){ toast("Selected rows mein valid Width nahi mili!","err"); return; }
+  orders = newRows;
+  planResult = null;
+  document.getElementById("plan-empty").style.display = "block";
+  document.getElementById("plan-content").style.display = "none";
+  renderOrderTable();
+  updateTotQty();
+  switchTab("orders", null);
+  toast(`Planning replaced with ${newRows.length} rows ✅`);
+}
+
+function updateSelPreview() {
+  const panel = document.getElementById("sel-preview-panel");
+  const tbody = document.getElementById("sel-preview-tbody");
+  const totalW = document.getElementById("sel-total-width");
+  if(!selectedIdxs.size) {
+    panel.style.display = "none";
+    return;
+  }
+  panel.style.display = "block";
+  const selRows = uploadedRows.filter(r => selectedIdxs.has(r._idx)).map(mapRow).filter(r => r.width > 0);
+  const sumW = selRows.reduce((s,r) => s + (+r.width||0), 0);
+  const sumQ = selRows.reduce((s,r) => s + (+r.plannedqty||0), 0);
+  totalW.innerHTML = `<span style="color:var(--green)">${selRows.length} rows</span> &nbsp;|&nbsp; `+
+    `Widths total: <span style="color:var(--warn)">${sumW} mm</span> &nbsp;|&nbsp; `+
+    `Planned Qty: <span style="color:var(--accent)">${sumQ.toFixed(3)}</span>`;
+  tbody.innerHTML = selRows.map((r,i)=>`<tr>
+    <td style="color:var(--muted)">${i+1}</td>
+    <td class="so-col">${r.saleorder||'—'}</td>
+    <td style="color:#aaddff">${r.pos}</td>
+    <td class="w-col" style="font-size:14px;font-weight:700">${r.width}</td>
+    <td style="color:#aaddff">${r.length}</td>
+    <td style="color:#aaddff">${r.core}</td>
+    <td style="color:#ff9966;text-decoration:line-through;opacity:0.6">${r._orderRollOrig||'—'}</td>
+    <td style="color:#7fff00;font-weight:700;font-size:13px">${r.roll}</td>
+    <td style="color:#aaddff;opacity:0.6">${(+r.orderqty).toFixed(0)}</td>
+    <td style="color:#7fff00;font-weight:700">${(+r.plannedqty).toFixed(3)}</td>
+    <td style="color:#aaddff">${(+r.qtyroll).toFixed(3)}</td>
+    <td class="mat-col">${r.material||'—'}</td>
+    <td><button class="btn btn-primary" style="padding:2px 8px;font-size:10px" onclick="fillFormFromMapped(${i})">📋 Fill</button></td>
+  </tr>`).join("");
+  // Store for fillFormFromMapped
+  window._previewMapped = selRows;
+}
+
+function fillFormFromMapped(i) {
+  const r = (window._previewMapped||[])[i];
+  if(!r) return;
+  document.getElementById("f-saleorder").value  = r.saleorder || "";
+  document.getElementById("f-pos").value        = r.pos || 10;
+  document.getElementById("f-length").value     = r.length || 18000;
+  document.getElementById("f-width").value      = r.width || "";
+  document.getElementById("f-core").value       = r.core || 6;
+  document.getElementById("f-opt").value        = r.opt || 0;
+  document.getElementById("f-roll").value       = r.roll || 1;
+  document.getElementById("f-bal").value        = r.bal || 0;
+  document.getElementById("f-orderqty").value   = r.orderqty || 0;
+  document.getElementById("f-plannedqty").value = r.plannedqty || 0;
+  document.getElementById("f-qtyroll").value    = r.qtyroll || 0;
+  document.getElementById("f-material").value   = r.material || "";
+  document.getElementById("f-customer").value   = r.customer || "";
+  switchTab("orders", null);
+  toast(`Form filled: Order ${r.saleorder} | Width ${r.width} mm ✅`);
+}
+
+// Legacy — kept for compat
+function importUploadedData() {
+  if(!uploadedRows.length){ toast("File upload karo pehle","warn"); return; }
+  orders = uploadedRows.map(mapRow).filter(r => r.width > 0);
+  renderOrderTable();
+  updateTotQty();
+  switchTab("orders", null);
+  toast(`${orders.length} rows imported ✅`);
+}
+
+// ── MANUAL WIDTH ADJUST ─────────────────────────────
+let _planSets = []; // store sets reference for manual editing
+
+// Helper: update Roll & Bal cells for a set after any slot change
+function _updateRollBal(setIdx) {
+  const s = _planSets[setIdx];
+  if(!s) return;
+  const setOrigIdxs = [...new Set(s.slots.filter(Boolean).map(sl=>sl.origIdx).filter(i=>i>=0))];
+  const setRoll = setOrigIdxs.reduce((sum,oi) => sum + (+orders[oi]?.roll||0), 0);
+  const setBal  = setOrigIdxs.reduce((sum,oi) => sum + (+orders[oi]?.bal||0), 0);
+  const rollCell = document.getElementById(`roll-${setIdx}`);
+  const balCell  = document.getElementById(`bal-${setIdx}`);
+  if(rollCell) rollCell.textContent = setRoll;
+  if(balCell)  balCell.textContent  = setBal;
+}
+
+function recalcSetWidth(setIdx, slotIdx, newVal) {
+  if(!_planSets[setIdx]) return;
+  const slot = _planSets[setIdx].slots[slotIdx];
+  if(!slot) return;
+  const oldW = slot.width;
+  slot.width = +newVal || oldW;
+  _planSets[setIdx].usedWidth = _planSets[setIdx].slots.filter(Boolean).reduce((s,sl) => s + sl.width, 0);
+  const jumbo = SETTINGS.jumboWidth;
+  const sw = document.getElementById(`sw-${setIdx}`);
+  const off = document.getElementById(`off-${setIdx}`);
+  if(sw) sw.textContent = _planSets[setIdx].usedWidth;
+  if(off){
+    const offVal = jumbo - _planSets[setIdx].usedWidth;
+    off.textContent = offVal;
+    off.style.color = offVal < 0 ? "var(--danger)" : "var(--warn)";
+  }
+  _updateRollBal(setIdx);
+  toast(`Set ${setIdx+1}: Width updated → ${_planSets[setIdx].usedWidth} mm`);
+}
+
+// Delete a slot — width hatao, Roll/Bal/SlitW/Off sab update ho
+function deleteSlot(setIdx, slotIdx) {
+  if(!_planSets[setIdx]) return;
+  const deletedW = _planSets[setIdx].slots[slotIdx]?.width || 0;
+  _planSets[setIdx].slots[slotIdx] = null;
+  _planSets[setIdx].usedWidth = _planSets[setIdx].slots.filter(Boolean).reduce((s,sl) => s + sl.width, 0);
+  _reRenderSlotGrid();
+  toast(`Set ${setIdx+1}: Width ${deletedW}mm hataya ✅ — Slit W = ${_planSets[setIdx].usedWidth} mm`);
+}
+
+// Delete entire set (poori row hata do grid se)
+function deleteEntireSet(setIdx) {
+  if(!_planSets[setIdx]) return;
+  const setNum = setIdx + 1;
+  if(!confirm(`Set ${setNum} poori tarah delete karein? Iske saath assigned widths bhi hata jaayenge.`)) return;
+  _planSets.splice(setIdx, 1); // poori set remove
+  _reRenderSlotGrid();
+  toast(`Set ${setNum} deleted ✅ — Ab ${_planSets.length} sets hain. DONE dabao to plan update ho.`, "ok");
+}
+
+// Full re-render of slot grid (used after delete/add)
+function _reRenderSlotGrid() {
+  const maxSlots = SETTINGS.maxNoSlit;
+  const sets = _planSets;
+  const jumbo = SETTINGS.jumboWidth;
+  let gridHtml = `<thead><tr><th>Set</th><th>Core</th>`;
+  for(let c=1;c<=maxSlots;c++) gridHtml += `<th>${c}</th>`;
+  gridHtml += `<th>Slit W</th><th>Off</th><th style="color:#7fff00">Roll</th><th style="color:#ffd700">Bal</th><th style="color:#ff4444;font-size:9px">Del<br>Set</th></tr></thead><tbody>`;
+  sets.forEach((s, idx) => {
+    const coreLabel = s.coreLabel || "";
+    const setOrigIdxs = [...new Set(s.slots.filter(Boolean).map(sl=>sl.origIdx).filter(i=>i>=0))];
+    const setRoll = setOrigIdxs.reduce((sum,oi) => sum + (+orders[oi]?.roll||0), 0);
+    const setBal  = setOrigIdxs.reduce((sum,oi) => sum + (+orders[oi]?.bal||0), 0);
+    const setNumber = idx + 1;
+    const firstOrdIdx = setOrigIdxs[0];
+    const coreNum = firstOrdIdx !== undefined ? (orders[firstOrdIdx]?.core || coreLabel || 6) : (coreLabel || 6);
+    const coreDisplay2 = String(coreNum) === "3" || coreLabel === '3"' ? '3"' : '6"';
+    const coreColor2 = coreDisplay2 === '3"' ? 'var(--warn)' : 'var(--accent)';
+    gridHtml += `<tr><td class="sg-set" style="color:#ffd700;font-weight:700">${setNumber}</td><td class="sg-set" style="color:${coreColor2};font-weight:700">${coreDisplay2}</td>`;
+    for(let c=1;c<=maxSlots;c++){
+      const slot = s.slots[c-1];
+      if(slot) {
+        const isManual = slot.origIdx === -1;
+        gridHtml += `<td class="${isManual?'sg-set':'sg-filled'}" style="${isManual?'background:#2a1a00':''}">` +
+          `<div style="display:flex;align-items:center;gap:1px;justify-content:center">` +
+          `<input class="slot-edit" type="number" value="${slot.width}" ` +
+          `style="${isManual?'color:#ffd700':''}" ` +
+          `onchange="recalcSetWidth(${idx},${c-1},this.value)" title="${isManual?'Manual width':'Width edit karo'}"/>` +
+          `<button onclick="deleteSlot(${idx},${c-1})" title="Width hatao" style="background:#cc2200;color:#fff;border:none;border-radius:2px;font-size:9px;padding:0 3px;cursor:pointer;line-height:16px;flex-shrink:0;font-weight:700">✕</button>` +
+          `</div></td>`;
+      } else {
+        gridHtml += `<td class="sg-empty"><button class="slot-add-btn" onclick="openSlotPicker(${idx},${c-1})" title="Click: Sales Order se width add karo">+</button></td>`;
+      }
+    }
+    const curOff = jumbo - s.usedWidth;
+    gridHtml += `<td class="sg-set" id="sw-${idx}">${s.usedWidth}</td>`;
+    gridHtml += `<td style="color:${curOff<0?'var(--danger)':curOff===0?'var(--green)':'var(--warn)'}" id="off-${idx}">${curOff}</td>`;
+    gridHtml += `<td style="color:#7fff00;font-weight:700;font-family:'Share Tech Mono'" id="roll-${idx}">${setRoll}</td>`;
+    gridHtml += `<td style="color:#ffd700;font-weight:700;font-family:'Share Tech Mono'" id="bal-${idx}">${setBal}</td>`;
+    gridHtml += `<td style="text-align:center"><button onclick="deleteEntireSet(${idx})" title="Poori set hatao" style="background:#880000;color:#fff;border:1px solid #ff4444;border-radius:4px;font-size:11px;padding:2px 7px;cursor:pointer;font-weight:700;font-family:'Rajdhani'">🗑 Del</button></td>`;
+    gridHtml += `</tr>`;
+  });
+  gridHtml += `</tbody>`;
+  document.getElementById("slot-grid-table").innerHTML = gridHtml;
+}
+
+// ── ADD MANUAL WIDTH TO EMPTY SLOT ─────────────────
+function addManualSlot(setIdx, slotIdx, newVal) {
+  const w = +newVal;
+  if(!w || w <= 0) return;
+  if(!_planSets[setIdx]) return;
+  // Insert a manual slot at this position
+  const manualSlot = { width: w, origIdx: -1, saleorder: "MANUAL", pos: 0, material: "MANUAL" };
+  while(_planSets[setIdx].slots.length <= slotIdx) {
+    _planSets[setIdx].slots.push(null);
+  }
+  _planSets[setIdx].slots[slotIdx] = manualSlot;
+  _planSets[setIdx].usedWidth = _planSets[setIdx].slots.filter(Boolean).reduce((s,sl) => s + sl.width, 0);
+  // Re-render grid (includes Roll/Bal/Off update)
+  _reRenderSlotGrid();
+  toast(`Set ${setIdx+1}: Manual width ${w} mm added ✅`);
+}
+
+// ── EXPORT EXCEL ───────────────────────────────────
+function exportExcel() {
+  if(!planResult){ toast("Pehle planning run karo!","warn"); return; }
+  const wb = XLSX.utils.book_new();
+  const sets = _planSets || [];
+  const jumbo = SETTINGS.jumboWidth;
+  const maxSlots = SETTINGS.maxNoSlit;
+
+  // ── Micron detection from material ──
+  // Priority: look for patterns like NM15, CPT12, BOPP20, SCL30 etc.
+  const allMaterials = planResult.map(r=>r.material||"").filter(Boolean);
+  let micron = "XX";
+  for(const mat of allMaterials) {
+    const m = mat.match(/(\d{2,3})\s*(?:mic|micron|μm)?/i) || mat.match(/[A-Z]+(\d{2,3})/i);
+    if(m){ micron = m[1]; break; }
+  }
+  // Also try thickness from core/material string
+  const filmTypeSample = allMaterials[0] || "";
+  const dateStr = new Date().toISOString().slice(0,10).replace(/-/g,"");
+  const dateDisp = new Date().toLocaleDateString("en-IN");
+  const filename = `SlitPlan_${micron}mic_${dateStr}.xlsx`;
+
+  // ── Build CPP Plant formatted sheet (matching screenshot 3) ──
+  // Structure matches exact paper: Type of Film | core ID | Thickness | Plan | Priority | 1..16 slots | Total Width | Acceptable Length | Slit Length | No of Lots | Length(Mtrs)
+
+  const COLS = 2 + maxSlots + 5; // Set+Type cols + slot cols + summary cols
+  const ws_data = [];
+
+  // Row 1: "U" + CPP PLANT title + PPC-F-4.2-D badge
+  const row1 = Array(COLS).fill("");
+  row1[0] = "U";
+  row1[5] = "CPP PLANT";
+  row1[COLS-2] = "PPC-F-4.2-D";
+  ws_data.push(row1);
+
+  // Row 2: DATE & TIME
+  const row2 = Array(COLS).fill("");
+  row2[COLS-2] = "DATE & TIME";
+  row2[COLS-1] = dateDisp;
+  ws_data.push(row2);
+
+  // Row 3: WIDTH (mm) header spanning slot cols
+  const row3 = Array(COLS).fill("");
+  row3[0] = "Product Code";
+  row3[1] = "Core ID";
+  row3[2] = "Micron";
+  row3[3] = "Plan";
+  row3[4] = "Priority";
+  row3[7] = "WIDTH (mm)";
+  row3[COLS-5] = "TOTAL Width (m.m)";
+  row3[COLS-4] = "Acceptable Length";
+  row3[COLS-3] = "Slit Length (Mtrs)";
+  row3[COLS-2] = "No of Lots";
+  row3[COLS-1] = "Length (Mtrs)";
+  ws_data.push(row3);
+
+  // Row 4: slot numbers 1..maxSlots
+  const row4 = Array(COLS).fill("");
+  row4[0]=""; row4[1]=""; row4[2]=""; row4[3]=""; row4[4]="";
+  for(let c=0;c<maxSlots;c++) row4[5+c] = c+1;
+  ws_data.push(row4);
+
+  // Blank separator row (green in paper)
+  ws_data.push(Array(COLS).fill(""));
+
+  // Data rows: per unique order group → 3 rows (PLAN, CUST, O.NO)
+  // Group sets into "order groups" = unique film/order combinations
+  // Each set = 3 rows: PLAN (widths), CUST (customer names), O.NO (order nos)
+  sets.forEach((s, si) => {
+    const off = jumbo - s.usedWidth;
+    // Get unique orders in this set
+    const setOrderIdxs = [...new Set(s.slots.filter(Boolean).map(sl=>sl.origIdx).filter(i=>i>=0))];
+    const firstOrd = setOrderIdxs.length > 0 ? orders[setOrderIdxs[0]] : {};
+    const filmType = (firstOrd?.material || filmTypeSample || "").trim();
+    const coreVal  = firstOrd?.core || 6;
+    const thickVal = micron;
+    // Acceptable length = order length in meters
+    const accLen   = firstOrd?.length ? `${firstOrd.length}` : "";
+    const noLots   = setOrderIdxs.length;
+    const slitLen  = firstOrd?.length || "";
+
+    // PLAN row
+    const planRow = Array(COLS).fill("");
+    planRow[0] = filmType;
+    planRow[1] = coreVal;
+    planRow[2] = thickVal;
+    planRow[3] = "PLAN";
+    planRow[4] = si+1;
+    for(let c=0;c<maxSlots;c++){
+      const slot = s.slots[c];
+      planRow[5+c] = slot ? slot.width : "";
+    }
+    planRow[COLS-5] = s.usedWidth;
+    planRow[COLS-4] = accLen;
+    planRow[COLS-3] = slitLen;
+    planRow[COLS-2] = noLots;
+    planRow[COLS-1] = off >= 0 ? off : `OVER ${Math.abs(off)}`;
+
+    // CUST row
+    const custRow = Array(COLS).fill("");
+    custRow[3] = "CUST";
+    for(let c=0;c<maxSlots;c++){
+      const slot = s.slots[c];
+      if(slot) {
+        const ord = slot.origIdx >= 0 ? orders[slot.origIdx] : null;
+        // Use customer name if available, else product code (material)
+        custRow[5+c] = ord ? (ord.customer && ord.customer.trim() ? ord.customer.trim() : (ord.material || "—")) : "MANUAL";
+      }
+    }
+
+    // O.NO row
+    const onoRow = Array(COLS).fill("");
+    onoRow[3] = "O.NO";
+    for(let c=0;c<maxSlots;c++){
+      const slot = s.slots[c];
+      if(slot){
+        const ord = slot.origIdx >= 0 ? orders[slot.origIdx] : null;
+        onoRow[5+c] = ord ? (ord.saleorder || "—") : "MANUAL";
+      }
+    }
+
+    ws_data.push(planRow, custRow, onoRow);
+  });
+
+  // Create worksheet
+  const ws = XLSX.utils.aoa_to_sheet(ws_data);
+
+  // ── Column widths ──
+  const colWidths = [
+    {wch:14}, // Product Code / Type of Films
+    {wch:7},  // Core ID
+    {wch:8},  // Thickness/Micron
+    {wch:6},  // Plan/CUST/O.NO
+    {wch:6},  // Priority/Set no
+    ...Array(maxSlots).fill({wch:7}), // slot cols
+    {wch:12}, // Total Width
+    {wch:14}, // Acceptable Length
+    {wch:12}, // Slit Length
+    {wch:9},  // No of Lots
+    {wch:12}, // Off-cut Length
+  ];
+  ws['!cols'] = colWidths;
+
+  // ── Row heights ──
+  ws['!rows'] = [
+    {hpt:22}, // row1: title
+    {hpt:15}, // row2: date
+    {hpt:18}, // row3: headers
+    {hpt:15}, // row4: slot numbers
+    {hpt:6},  // blank
+    ...sets.flatMap(()=>[{hpt:18},{hpt:14},{hpt:14}])
+  ];
+
+  // ── Merges ──
+  ws['!merges'] = [
+    {s:{r:0,c:5}, e:{r:0,c:10}},  // CPP PLANT title
+    {s:{r:2,c:7}, e:{r:2,c:10}},  // WIDTH (mm) header
+  ];
+
+  // ── Apply borders to ALL cells that have data ──
+  // Helper: thin border style object
+  const thinBorder = {
+    top:    {style:"thin", color:{rgb:"000000"}},
+    bottom: {style:"thin", color:{rgb:"000000"}},
+    left:   {style:"thin", color:{rgb:"000000"}},
+    right:  {style:"thin", color:{rgb:"000000"}}
+  };
+  const medBorder = {
+    top:    {style:"medium", color:{rgb:"003366"}},
+    bottom: {style:"medium", color:{rgb:"003366"}},
+    left:   {style:"medium", color:{rgb:"003366"}},
+    right:  {style:"medium", color:{rgb:"003366"}}
+  };
+
+  // Style helper function
+  function cellAddr(r,c){ return XLSX.utils.encode_cell({r,c}); }
+
+  function applyStyle(ws, r, c, style) {
+    const addr = cellAddr(r,c);
+    if(!ws[addr]) ws[addr] = {t:'z', v:""};
+    ws[addr].s = style;
+  }
+
+  const totalRows = ws_data.length;
+  const totalCols = COLS;
+
+  // Apply borders to all cells in data area
+  for(let r=0; r<totalRows; r++){
+    for(let c=0; c<totalCols; c++){
+      const addr = cellAddr(r,c);
+      const cell = ws[addr];
+      if(!cell) {
+        // Create empty cell with border
+        ws[addr] = {t:'z', v:"", s:{border: thinBorder, alignment:{horizontal:"center",vertical:"center"}}};
+      } else {
+        // Determine style based on row type
+        const rowData = ws_data[r];
+        const typeVal = rowData ? String(rowData[3]||"") : "";
+
+        let bgColor = "FFFFFF"; // default white
+        let fgColor = "000000";
+        let bold = false;
+        let fontSize = 9;
+        let halign = "center";
+
+        if(r === 0) { // Title row
+          bgColor = "003366"; fgColor = "FFFFFF"; bold = true; fontSize = 12;
+        } else if(r === 1) { // Date row
+          bgColor = "E8F0FE"; fgColor = "003366"; bold = false; fontSize = 9;
+        } else if(r === 2) { // Header row
+          bgColor = "003366"; fgColor = "FFFFFF"; bold = true; fontSize = 9;
+        } else if(r === 3) { // Slot numbers row
+          bgColor = "1A3A6C"; fgColor = "FFFFFF"; bold = true; fontSize = 9;
+        } else if(r === 4) { // Blank separator
+          bgColor = "C8D8F8";
+        } else if(typeVal === "PLAN") {
+          // PLAN row
+          if(c < 5) { bgColor = "C8D8F8"; fgColor = "003366"; bold = true; }
+          else if(c >= 5 && c < 5+maxSlots) {
+            bgColor = cell.v ? "D4F0D4" : "F5F5F5";
+            fgColor = cell.v ? "005500" : "CCCCCC";
+            bold = !!cell.v; fontSize = 10;
+          } else { bgColor = "003366"; fgColor = "FFFFFF"; bold = true; }
+        } else if(typeVal === "CUST") {
+          // CUST row
+          if(c < 5) { bgColor = "DDE6F5"; fgColor = "003366"; bold = true; }
+          else if(c >= 5 && c < 5+maxSlots) {
+            bgColor = cell.v ? "FDF5E0" : "FAFAFA";
+            fgColor = cell.v ? "664400" : "CCCCCC";
+            fontSize = 8;
+          }
+        } else if(typeVal === "O.NO") {
+          // O.NO row
+          if(c < 5) { bgColor = "DDE6F5"; fgColor = "003366"; bold = true; }
+          else if(c >= 5 && c < 5+maxSlots) {
+            bgColor = cell.v ? "EFF0FF" : "FAFAFA";
+            fgColor = cell.v ? "000044" : "CCCCCC";
+            fontSize = 8;
+          }
+        }
+
+        cell.s = {
+          font: {bold, sz: fontSize, color: {rgb: fgColor}},
+          fill: {fgColor: {rgb: bgColor}, patternType: "solid"},
+          border: thinBorder,
+          alignment: {horizontal: halign, vertical: "center", wrapText: true}
+        };
+      }
+    }
+  }
+
+  XLSX.utils.book_append_sheet(wb, ws, "Slit Grid");
+
+  // ── Sheet 2: Full Orders — with proper borders ──
+  const headers2 = ["Sale Order","Pos","Length (m)","Width (mm)","Core","Opt","Planned Roll","Balance Roll","Order Qty","Planned Qty","Qty/Roll","Product Code","Customer Name","Assigned Sets","Slit Width (mm)"];
+  const wsData2 = [headers2, ...planResult.map(r=>[
+    r.saleorder, r.pos, r.length, r.width, r.core, r.opt, r.roll, r.bal,
+    +r.orderqty, +r.plannedqty, +r.qtyroll, r.material, r.customer||"", r.numAssigned, r.slitWidth
+  ])];
+  const ws2 = XLSX.utils.aoa_to_sheet(wsData2);
+
+  // Borders for Sheet 2
+  const nRows2 = wsData2.length;
+  const nCols2 = headers2.length;
+  for(let r=0; r<nRows2; r++){
+    for(let c=0; c<nCols2; c++){
+      const addr2 = XLSX.utils.encode_cell({r,c});
+      if(!ws2[addr2]) ws2[addr2] = {t:'z', v:"", s:{border:thinBorder, alignment:{horizontal:"center"}}};
+      else {
+        ws2[addr2].s = {
+          font: r===0 ? {bold:true, sz:10, color:{rgb:"FFFFFF"}} : {sz:9, color:{rgb:"000000"}},
+          fill: r===0 ? {fgColor:{rgb:"003366"}, patternType:"solid"} :
+                r%2===0 ? {fgColor:{rgb:"F0F5FF"}, patternType:"solid"} :
+                          {fgColor:{rgb:"FFFFFF"}, patternType:"solid"},
+          border: thinBorder,
+          alignment: {horizontal:"center", vertical:"center"}
+        };
+      }
+    }
+  }
+  ws2['!cols'] = [{wch:13},{wch:5},{wch:8},{wch:7},{wch:5},{wch:5},{wch:5},{wch:5},{wch:11},{wch:12},{wch:9},{wch:14},{wch:16},{wch:9},{wch:10}];
+  ws2['!rows'] = [{hpt:16}, ...Array(nRows2-1).fill({hpt:14})];
+  XLSX.utils.book_append_sheet(wb, ws2, "Orders");
+
+  // ── Sheet 3: Planning Summary ──
+  const summaryHeaders = ["Parameter","Value"];
+  const summaryData = [
+    summaryHeaders,
+    ["Report Date", dateDisp],
+    ["Prepared By", "Rahul Singh"],
+    ["MRP Control", SETTINGS.mrp + (SETTINGS.mrp==="001"?" (Primary)":" (Secondary)")],
+    ["Jumbo Width (mm)", jumbo],
+    ["Max Slits", maxSlots],
+    ["Total Sets", sets.length],
+    ["Total Orders", planResult.length],
+    ["Film / Product Code", filmTypeSample],
+    ["Micron", micron + " μm"],
+    ["Total Planned Qty", planResult.reduce((s,r)=>s+(+r.plannedqty||0),0).toFixed(3)],
+    ["Sales Document", SETTINGS.salesDoc],
+    ["Best Utilization", (() => {
+      const best = sets.reduce((b,s)=>s.usedWidth>b?s.usedWidth:b,0);
+      return ((best/jumbo)*100).toFixed(1) + "%";
+    })()],
+  ];
+  const ws3 = XLSX.utils.aoa_to_sheet(summaryData);
+  for(let r=0; r<summaryData.length; r++){
+    for(let c=0; c<2; c++){
+      const addr3 = XLSX.utils.encode_cell({r,c});
+      if(!ws3[addr3]) ws3[addr3] = {t:'z', v:""};
+      ws3[addr3].s = {
+        font: r===0||c===0 ? {bold:true, sz:10, color:{rgb: r===0?"FFFFFF":"003366"}} : {sz:10},
+        fill: r===0 ? {fgColor:{rgb:"003366"}, patternType:"solid"} :
+              r%2===0 ? {fgColor:{rgb:"E8F0FE"}, patternType:"solid"} :
+                        {fgColor:{rgb:"FFFFFF"}, patternType:"solid"},
+        border: thinBorder,
+        alignment: {horizontal: c===0?"left":"center", vertical:"center"}
+      };
+    }
+  }
+  ws3['!cols'] = [{wch:25},{wch:20}];
+  ws3['!rows'] = summaryData.map(()=>({hpt:16}));
+  XLSX.utils.book_append_sheet(wb, ws3, "Summary");
+
+  XLSX.writeFile(wb, filename);
+  toast(`Excel downloaded: ${filename} ✅`);
+}
+
+function exportCSV() {
+  if(!planResult){ toast("Pehle planning run karo!","warn"); return; }
+  const headers = ["SaleOrder","Pos","Length","Width","Core","Opt","Roll","Bal","OrderQty","PlannedQty","Qty/Roll","Material","Assigned","SlitWidth"];
+  const rows = planResult.map(r=>[
+    r.saleorder,r.pos,r.length,r.width,r.core,r.opt,r.roll,r.bal,
+    r.orderqty,r.plannedqty,r.qtyroll,r.material,r.numAssigned,r.slitWidth
+  ]);
+  const csv = [headers,...rows].map(r=>r.join(",")).join("\n");
+  const blob = new Blob([csv],{type:"text/csv"});
+  const a = document.createElement("a"); a.href=URL.createObjectURL(blob);
+  a.download=`Vacmet_Slit_Plan_${new Date().toISOString().slice(0,10)}.csv`;
+  a.click();
+  toast("CSV downloaded ✅");
+}
+
+function printPlan() {
+  if(!planResult){ toast("Pehle planning run karo!","warn"); return; }
+  const sets = _planSets || [];
+  const jumbo = SETTINGS.jumboWidth;
+  const maxSlots = SETTINGS.maxNoSlit;
+  const date = new Date().toLocaleDateString("en-IN");
+  const time = new Date().toLocaleTimeString("en-IN",{hour:'2-digit',minute:'2-digit'});
+
+  // Smart micron detection from material codes like NM15, CPT12AX, SCL30, BOPP20
+  const allMats = planResult.map(r=>r.material||"").filter(Boolean);
+  let micron = "XX";
+  for(const mat of allMats) {
+    const m = mat.match(/[A-Z]+(\d{2,3})/i) || mat.match(/(\d{2,3})\s*(?:mic|micron|μm)/i);
+    if(m){ micron = m[1]; break; }
+  }
+
+  // Detect thickness/core from first order
+  const firstOrder = planResult[0] || {};
+  const coreVal = firstOrder.core || 6;
+  const filmType = (firstOrder.material || "").trim();
+
+  // Build slot grid header (1..maxSlots)
+  let thCols = "";
+  for(let c=1;c<=maxSlots;c++) thCols += `<th>${c}</th>`;
+
+  // Calculate totals per set for right summary columns
+  let planRows = "";
+  sets.forEach((s, si) => {
+    const off = jumbo - s.usedWidth;
+    // Determine core for this set
+    const setOrdIdxsP = [...new Set(s.slots.filter(Boolean).map(sl=>sl.origIdx).filter(i=>i>=0))];
+    const firstOrdP = setOrdIdxsP[0];
+    const coreRaw = firstOrdP !== undefined ? (orders[firstOrdP]?.core || s.coreLabel || 6) : (s.coreLabel || 6);
+    const coreStr = String(coreRaw) === "3" || s.coreLabel === '3"' ? '3"' : '6"';
+    const coreColor = coreStr === '3"' ? '#cc7700' : '#006688';
+    // PLAN row: widths in slots
+    let planCells = "";
+    for(let c=1;c<=maxSlots;c++){
+      const slot = s.slots[c-1];
+      planCells += slot ? `<td class="w" contenteditable="true" data-orig="${slot.width}">${slot.width}</td>` : `<td class="blank" contenteditable="true"></td>`;
+    }
+    // CUST row
+    let custCells = "";
+    for(let c=1;c<=maxSlots;c++){
+      const slot = s.slots[c-1];
+      const cust = slot ? (orders[slot.origIdx]?.customer?.trim() || orders[slot.origIdx]?.material || (slot.origIdx===-1?"MANUAL":"—")) : "";
+      custCells += `<td class="c" contenteditable="true">${cust}</td>`;
+    }
+    // O.NO row
+    let oCells = "";
+    for(let c=1;c<=maxSlots;c++){
+      const slot = s.slots[c-1];
+      const so = slot ? (orders[slot.origIdx]?.saleorder || (slot.origIdx===-1?"MANUAL":"—")) : "";
+      oCells += `<td class="o" contenteditable="true">${so}</td>`;
+    }
+    // Total width sum for right side
+    const totalW = s.usedWidth;
+    // Acceptable length from orders (use first order's length in meters / 1000)
+    const setOrderIdxs = [...new Set(s.slots.filter(Boolean).map(sl=>sl.origIdx))];
+    const acceptLen = setOrderIdxs.length > 0 ? (orders[setOrderIdxs[0]]?.length||0) : "";
+    const noLots = setOrderIdxs.length;
+
+    planRows += `
+      <tr class="row-plan">
+        <td rowspan="3" class="setcell">Set&nbsp;${si+1}</td>
+        <td rowspan="3" class="corecell" style="background:${coreColor};color:#fff;font-weight:700;font-size:11px;vertical-align:middle;text-align:center;border:1.5px solid #333!important">${coreStr}</td>
+        <td class="typecell">PLAN</td>
+        ${planCells}
+        <td rowspan="3" class="sumcell tw" contenteditable="true">${totalW}</td>
+        <td rowspan="3" class="sumcell al" contenteditable="true">${acceptLen}</td>
+        <td rowspan="3" class="sumcell nl" contenteditable="true">${noLots}</td>
+        <td rowspan="3" class="sumcell off" style="${off<0?'color:#cc0000':'color:#006600'}" contenteditable="true">${off}</td>
+      </tr>
+      <tr class="row-cust"><td class="typecell">CUST</td>${custCells}</tr>
+      <tr class="row-ono"><td class="typecell">O.NO</td>${oCells}</tr>
+    `;
+  });
+
+  // Full order rows
+  const orderRows = planResult.map(r=>`<tr>
+    <td>${r.material}</td>
+    <td>${coreVal}</td>
+    <td>${micron}</td>
+    <td>PLAN</td>
+    <td style="font-weight:700;color:#006600">${r.width}</td>
+    <td>${r.width}</td>
+    <td>${r.width}</td>
+    <td>${r.width}</td>
+    <td>${r.width}</td>
+    <td>${r.width}</td>
+    <td>${r.width}</td>
+    <td>${r.width}</td>
+    <td>${r.width}</td>
+    <td>${r.width}</td>
+    <td>${r.width}</td>
+    <td>${r.width}</td>
+    <td style="font-weight:700">${r.slitWidth||r.width}</td>
+    <td>${(+r.orderqty).toFixed(0)}</td>
+    <td>${r.numAssigned||1}</td>
+    <td>${(+r.qtyroll).toFixed(0)}</td>
+  </tr>`).join("");
+
+  const html = `
+  <html><head><title>CPP PLANT — ${micron} Mic — Slit Plan</title><style>
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{font-family:'Arial Narrow',Arial,sans-serif;font-size:9px;margin:8px;background:#fff;color:#000}
+    .page-header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:6px;border-bottom:2px solid #003366;padding-bottom:4px}
+    .plant-title{font-size:18px;font-weight:700;color:#003366;letter-spacing:2px}
+    .ppc-badge{font-size:11px;font-weight:700;color:#003366;border:2px solid #003366;padding:2px 8px}
+    .meta-row{display:flex;gap:10px;font-size:9px;color:#333;margin-bottom:6px;flex-wrap:wrap;background:#e8f0fe;padding:4px 8px;border-radius:3px}
+    .meta-row span{font-weight:700}
+    /* Main grid table */
+    .grid-tbl{width:100%;border-collapse:collapse;margin-bottom:8px;font-size:8px;border:2px solid #003366}
+    .grid-tbl th{background:#003366;color:#fff;padding:3px 4px;text-align:center;border:1.5px solid #003366;font-size:8px;white-space:nowrap}
+    .grid-tbl td{padding:2px 3px;border:1px solid #888;text-align:center}
+    .setcell{background:#c8d8f8;font-weight:700;color:#003366;vertical-align:middle;font-size:9px;white-space:nowrap;padding:3px 5px;border:1.5px solid #003366!important}
+    .typecell{background:#dde6f5;font-weight:700;color:#003366;font-size:8px;white-space:nowrap;padding:2px 4px;border:1px solid #336699!important}
+    .row-plan td.w{background:#d4f0d4;font-weight:700;color:#005500;font-size:9px;border:1px solid #448844!important}
+    .row-plan td.blank{background:#f5f5f5;border:1px solid #ccc}
+    .row-cust td.c{background:#fdf5e0;color:#664400;font-size:7px;border:1px solid #ddcc88!important}
+    .row-ono td.o{background:#eff0ff;color:#000044;font-size:7px;border:1px solid #8888cc!important}
+    .sumcell{background:#003366;color:#fff;font-weight:700;vertical-align:middle;font-size:9px;padding:2px 4px;white-space:nowrap;border:1.5px solid #003366!important}
+    .sumcell.off{background:#003d00;font-size:10px}
+    /* Width header */
+    .wid-hdr{background:#003366;color:#fff}
+    /* Summary section */
+    .summary-box{background:#e8f0fe;border:2px solid #003366;padding:6px 10px;border-radius:4px;margin-top:8px;font-size:10px}
+    .summary-box .big{font-size:14px;font-weight:700;color:#003366}
+    /* Order table */
+    .order-section{margin-top:10px}
+    .order-section h3{background:#006633;color:#fff;padding:4px 8px;font-size:10px;margin-bottom:0}
+    .ord-tbl{width:100%;border-collapse:collapse;font-size:8px}
+    .ord-tbl th{background:#004422;color:#aaffcc;padding:3px 4px;border:1px solid #558866;text-align:center;white-space:nowrap}
+    .ord-tbl td{padding:2px 3px;border:1px solid #ccc;text-align:center}
+    .ord-tbl tr:nth-child(even) td{background:#f5faf5}
+    [contenteditable="true"]:focus{outline:2px solid #0055cc!important;background:#fffbe6!important}
+    @media print{
+      body{margin:4px}
+      .no-print{display:none!important}
+      [contenteditable]{outline:none!important;background:transparent!important}
+      @page{size:A3 landscape;margin:8mm}
+    }
+  </style></head><body>
+
+  <div class="page-header">
+    <div>
+      <div class="plant-title">CPP PLANT</div>
+      <div style="font-size:10px;color:#555;margin-top:2px">SECONDARY SLITTER — SLIT PLANNING SHEET</div>
+    </div>
+    <div style="text-align:right">
+      <div class="ppc-badge">PPC-F-4.3-D</div>
+      <div style="font-size:9px;margin-top:2px">DATE &amp; TIME: <b>${date} ${time}</b></div>
+    </div>
+  </div>
+
+  <div class="meta-row">
+    <span>Film Type: <span>${filmType}</span></span>
+    <span>Core: <span>${coreVal}"</span></span>
+    <span>Micron: <span>${micron} μm</span></span>
+    <span>Jumbo Width: <span>${jumbo} mm</span></span>
+    <span>Max Slits: <span>${maxSlots}</span></span>
+    <span>Total Sets: <span>${sets.length}</span></span>
+    <span>Sales Doc: <span>${SETTINGS.salesDoc}</span></span>
+    <span>Prepared By: <span>Rahul Singh</span></span>
+  </div>
+
+  <!-- SAP-style Slot Width Grid (matches CPP Plant paper format) -->
+  <table class="grid-tbl">
+    <thead>
+      <tr>
+        <th>Set</th>
+        <th style="background:#004466">Core</th>
+        <th>Type</th>
+        ${thCols}
+        <th>TOTAL<br>Width(mm)</th>
+        <th>Acceptable<br>Length</th>
+        <th>No. of<br>Lots</th>
+        <th>Length<br>(Off-cut)</th>
+      </tr>
+    </thead>
+    <tbody>${planRows}</tbody>
+  </table>
+
+  <div class="summary-box">
+    <span>Total Sets: <span class="big">${sets.length}</span></span> &nbsp;|&nbsp;
+    <span>Total Orders: <span class="big">${planResult.length}</span></span> &nbsp;|&nbsp;
+    <span>Total Planned Qty: <span class="big">${planResult.reduce((s,r)=>s+(+r.plannedqty||0),0).toFixed(3)}</span></span> &nbsp;|&nbsp;
+    <span>Film: <span class="big">${filmType}</span></span> &nbsp;|&nbsp;
+    <span>Micron: <span class="big">${micron} μm</span></span>
+  </div>
+
+  <div class="order-section">
+    <h3>📋 FULL ORDER DETAILS</h3>
+    <table class="ord-tbl">
+      <thead>
+        <tr>
+          <th>Type of Film</th><th>Core ID</th><th>Thickness</th><th>Plan</th>
+          <th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th>
+          <th>7</th><th>8</th><th>9</th><th>10</th><th>11</th><th>12</th>
+          <th>TOTAL Width(mm)</th><th>Acceptable Length</th><th>No of Lots</th><th>Length(Mtrs)</th>
+        </tr>
+      </thead>
+      <tbody>${orderRows}</tbody>
+    </table>
+  </div>
+
+  <div class="no-print" style="position:fixed;top:0;left:0;right:0;background:#1a3366;padding:10px 16px;display:flex;gap:12px;align-items:center;z-index:9999;box-shadow:0 2px 8px #0009">
+    <span style="color:#fff;font-weight:700;font-size:12px;letter-spacing:1px">&#9998; PREVIEW &amp; EDIT — Cells editable hain. Manually correct karo, phir Print karo.</span>
+    <button onclick="window.print()" style="background:#00aa44;color:#fff;border:none;padding:7px 22px;font-size:11px;border-radius:4px;cursor:pointer;font-weight:700;letter-spacing:1px">&#128424; PRINT / SAVE AS PDF</button>
+    <button onclick="window.close()" style="background:#cc3300;color:#fff;border:none;padding:7px 16px;font-size:11px;border-radius:4px;cursor:pointer;font-weight:700">&#x2715; Close</button>
+  </div>
+  <div style="height:46px"></div>
+  <script>
+    document.querySelectorAll('[contenteditable="true"]').forEach(el => {
+      el.addEventListener('focus', function(){ this.style.outline='2px solid #0055cc'; this.style.background='#fffbe6'; });
+      el.addEventListener('blur', function(){ this.style.outline='none'; this.style.background=''; });
+    });
+  <\/script>
+  </body></html>`;
+  const w = window.open("","_blank");
+  w.document.write(html);
+  w.document.close();
+}
+
+// ── FILL FORM FROM UPLOAD ROW ─────────────────────
+function fillFormFromRow(origIdx) {
+  const row = uploadedRows.find(r => r._idx === origIdx);
+  if(!row) return;
+  const mapped = mapRow(row);
+  // Fill all form fields
+  document.getElementById("f-saleorder").value = mapped.saleorder || "";
+  document.getElementById("f-pos").value       = mapped.pos || 10;
+  document.getElementById("f-length").value    = mapped.length || 18000;
+  document.getElementById("f-width").value     = mapped.width || "";
+  document.getElementById("f-core").value      = mapped.core || 6;
+  document.getElementById("f-opt").value       = mapped.opt || 0;
+  document.getElementById("f-roll").value      = mapped.roll || 1;
+  document.getElementById("f-bal").value       = mapped.bal || 0;
+  document.getElementById("f-orderqty").value  = mapped.orderqty || 0;
+  document.getElementById("f-plannedqty").value= mapped.plannedqty || 0;
+  document.getElementById("f-qtyroll").value   = mapped.qtyroll || 0;
+  document.getElementById("f-material").value  = mapped.material || "";
+  document.getElementById("f-customer").value  = mapped.customer || "";
+  switchTab("orders", null);
+  toast(`Form filled from Order: ${mapped.saleorder} (Width: ${mapped.width}) ✅`);
+}
+
+// ── SHEET 2 — MANUAL WIDTH ─────────────────────────
+let s2Rows = []; // {width, customer, orderNo, qty}
+
+function s2Update() {
+  const jumbo = +document.getElementById("s2-jumbo").value || 1940;
+  document.getElementById("s2-jumboshow").textContent = jumbo;
+  const total = s2Rows.reduce((s,r)=>s+r.width,0);
+  const off = jumbo - total;
+  const pct = jumbo > 0 ? Math.min(100,(total/jumbo)*100) : 0;
+  document.getElementById("s2-totalwidth").textContent = total;
+  document.getElementById("s2-offcut").textContent = off;
+  document.getElementById("s2-progressbar").style.width = pct.toFixed(1)+"%";
+  document.getElementById("s2-progresslabel").textContent = pct.toFixed(1)+"%";
+  const badge = document.getElementById("s2-statusbadge");
+  if(off < 0) {
+    badge.textContent = "✗ OVER"; badge.style.background="#3d0010"; badge.style.color="#ff8888"; badge.style.borderColor="#ff4444";
+    document.getElementById("s2-totalwidth").style.color = "var(--danger)";
+    document.getElementById("s2-progressbar").style.background = "var(--danger)";
+  } else if(off === 0) {
+    badge.textContent = "✓ PERFECT"; badge.style.background="#003d1f"; badge.style.color="var(--green)"; badge.style.borderColor="var(--green)";
+    document.getElementById("s2-totalwidth").style.color = "var(--green)";
+    document.getElementById("s2-progressbar").style.background = "var(--green)";
+  } else {
+    badge.textContent = "✓ OK"; badge.style.background="#003d1f"; badge.style.color="var(--green)"; badge.style.borderColor="var(--green)";
+    document.getElementById("s2-totalwidth").style.color = "var(--accent)";
+    document.getElementById("s2-progressbar").style.background = "linear-gradient(90deg,var(--green),var(--accent))";
+  }
+  s2RenderTable();
+}
+
+function s2AddRow() {
+  const w = +document.getElementById("s2-newwidth").value;
+  if(!w||w<=0){toast("Width enter karo!","warn");return;}
+  const maxSlits = +document.getElementById("s2-maxslits").value || 14;
+  if(s2Rows.length >= maxSlits){toast(`Max ${maxSlits} slits allowed!`,"warn");return;}
+  const jumbo = +document.getElementById("s2-jumbo").value || 1940;
+  const total = s2Rows.reduce((s,r)=>s+r.width,0);
+  if(total + w > jumbo){toast(`Width exceed hoga! Remaining: ${jumbo-total} mm`,"warn");}
+  s2Rows.push({
+    width: w,
+    customer: document.getElementById("s2-newcust").value.trim(),
+    orderNo:  document.getElementById("s2-neworder").value.trim(),
+    qty:      +document.getElementById("s2-newqty").value || 0
+  });
+  document.getElementById("s2-newwidth").value = "";
+  document.getElementById("s2-newcust").value = "";
+  document.getElementById("s2-neworder").value = "";
+  document.getElementById("s2-newqty").value = "";
+  document.getElementById("s2-newwidth").focus();
+  s2Update();
+  toast(`Width ${w} mm added ✅`);
+}
+
+function s2RemoveRow(i) {
+  s2Rows.splice(i,1);
+  s2Update();
+}
+
+function s2RenderTable() {
+  const jumbo = +document.getElementById("s2-jumbo").value || 1940;
+  const tbody = document.getElementById("s2-tbody");
+  if(!s2Rows.length){
+    tbody.innerHTML = `<tr><td colspan="7" style="color:var(--muted);padding:20px;text-align:center;font-family:'Share Tech Mono';font-size:11px">Koi width nahi — oopar form se add karo</td></tr>`;
+    return;
+  }
+  tbody.innerHTML = s2Rows.map((r,i)=>{
+    const pct = jumbo > 0 ? ((r.width/jumbo)*100).toFixed(1) : 0;
+    return `<tr>
+      <td style="color:var(--muted);font-family:'Share Tech Mono'">${i+1}</td>
+      <td class="w-col" style="font-size:14px;font-weight:700">${r.width}</td>
+      <td class="mat-col">${r.customer||'—'}</td>
+      <td class="so-col">${r.orderNo||'—'}</td>
+      <td class="qty-col">${r.qty||'—'}</td>
+      <td style="color:#88ccff">${pct}%</td>
+      <td><button class="btn btn-danger" style="padding:2px 8px;font-size:10px" onclick="s2RemoveRow(${i})">✕</button></td>
+    </tr>`;
+  }).join("");
+}
+
+function s2ClearAll() {
+  if(!confirm("Sheet 2 sab clear?")) return;
+  s2Rows = [];
+  s2Update();
+  toast("Sheet 2 cleared 🗑");
+}
+
+function s2LoadFromPlan() {
+  if(!planResult||!planResult.length){toast("Pehle Slit Plan run karo!","warn");return;}
+  if(!confirm("Current Sheet 2 data replace ho jaayega?")) return;
+  s2Rows = [];
+  const jumbo = +document.getElementById("s2-jumbo").value || 1940;
+  const maxSlits = +document.getElementById("s2-maxslits").value || 14;
+  const sets = _planSets || [];
+  // Load widths from first set as example
+  if(sets.length > 0){
+    sets[0].slots.forEach(sl=>{
+      if(s2Rows.length >= maxSlits) return;
+      const ord = orders[sl.origIdx];
+      s2Rows.push({width:sl.width, customer:ord?.material||"", orderNo:ord?.saleorder||"", qty:ord?.plannedqty||0});
+    });
+  }
+  s2Update();
+  toast(`${s2Rows.length} widths imported from Slit Plan ✅`);
+}
+
+
+function s2Done() {
+  if(s2Rows.length === 0) { toast("Pehle widths add karo!", "warn"); return; }
+  
+  // Create a temporary planResult from s2Rows for exportExcel
+  const tempPlanResult = s2Rows.map(r => ({
+    saleorder: r.orderNo || "MANUAL",
+    pos: 10,
+    length: 18000,
+    width: r.width,
+    core: 6,
+    opt: 0,
+    roll: 1,
+    bal: 0,
+    orderqty: r.qty || 0,
+    plannedqty: r.qty || 0,
+    qtyroll: r.qty || 0,
+    material: r.customer || "MANUAL",
+    customer: r.customer || "MANUAL",
+    numAssigned: 1,
+    slitWidth: r.width
+  }));
+  
+  const tempSets = [{
+    usedWidth: s2Rows.reduce((s,r)=>s+r.width, 0),
+    slots: s2Rows.map((r, i) => ({ width: r.width, origIdx: i, saleorder: r.orderNo, material: r.customer }))
+  }];
+  
+  // Backup globals
+  const oldPlanResult = planResult;
+  const oldPlanSets = _planSets;
+  const oldOrders = orders;
+  
+  // Inject temp data
+  planResult = tempPlanResult;
+  _planSets = tempSets;
+  orders = tempPlanResult;
+  
+  // Trigger Excel export
+  exportExcel();
+  
+  // Restore globals
+  planResult = oldPlanResult;
+  _planSets = oldPlanSets;
+  orders = oldOrders;
+  
+  toast("Final Width Adjustment Done! Excel downloading... ✅");
+}
+
+function s2Print() {
+  const jumbo = +document.getElementById("s2-jumbo").value || 1940;
+  const total = s2Rows.reduce((s,r)=>s+r.width,0);
+  const off = jumbo-total;
+  const date = new Date().toLocaleDateString("en-IN");
+  const time = new Date().toLocaleTimeString("en-IN",{hour:'2-digit',minute:'2-digit'});
+  let rows = s2Rows.map((r,i)=>`
+    <tr>
+      <td>${i+1}</td><td>${r.width}</td><td>${r.customer||'—'}</td><td>${r.orderNo||'—'}</td><td>${r.qty||'—'}</td>
+      <td>${jumbo>0?((r.width/jumbo)*100).toFixed(1):0}%</td>
+    </tr>`).join("");
+  const html = `
+  <html><head><title>Sheet 2 — Manual Width Plan</title><style>
+    body{font-family:Arial,sans-serif;font-size:12px;margin:20px}
+    h2{color:#003366;margin-bottom:4px}
+    .info{display:flex;gap:20px;margin-bottom:12px;font-size:11px;color:#555}
+    table{width:100%;border-collapse:collapse}
+    th{background:#003366;color:#fff;padding:6px 8px;text-align:center}
+    td{padding:5px 8px;border:1px solid #ccc;text-align:center}
+    tr:nth-child(even){background:#f5f8ff}
+    .summary{margin-top:12px;background:#f0f8ff;border:1px solid #003366;padding:10px;border-radius:5px}
+    .big{font-size:18px;font-weight:700;color:#003366}
+    .warn{color:#cc6600;font-weight:700}
+    .ok{color:#006600;font-weight:700}
+    @media print{button{display:none}}
+  </style></head><body>
+  <h2>📐 Sheet 2 — Manual Width Plan</h2>
+  <div class="info">
+    <span><b>Rahul Singh</b> — Slit Optimization</span>
+    <span>Date: ${date} ${time}</span>
+    <span>Jumbo Width: ${jumbo} mm</span>
+    <span>Max Slits: ${document.getElementById("s2-maxslits").value||14}</span>
+  </div>
+  <table>
+    <thead><tr><th>#</th><th>Width (mm)</th><th>Customer / Material</th><th>Order No</th><th>Qty</th><th>% of Jumbo</th></tr></thead>
+    <tbody>${rows}</tbody>
+  </table>
+  <div class="summary">
+    <span>Total Width: <span class="big">${total}</span> mm &nbsp;|&nbsp; 
+    Off-cut: <span class="${off<0?'warn':'ok'}">${off} mm</span> &nbsp;|&nbsp;
+    Utilization: <span class="${off<0?'warn':'ok'}">${jumbo>0?((total/jumbo)*100).toFixed(1):0}%</span>
+    &nbsp;|&nbsp; Widths: <b>${s2Rows.length}</b></span>
+  </div>
+  <script>window.onload=()=>{window.print();}<\/script>
+  </body></html>`;
+  const w = window.open("","_blank");
+  w.document.write(html);
+  w.document.close();
+}
+
+// ══════════════════════════════════════════════════
+// ── PLAN HISTORY SYSTEM ────────────────────────────
+// Persistent memory: date-wise folders, duplicate detection
+// ══════════════════════════════════════════════════
+
+const HIST_KEY = "vacmet_plan_history_v1";
+
+function histLoad() {
+  try { return JSON.parse(localStorage.getItem(HIST_KEY) || "[]"); }
+  catch(e) { return []; }
+}
+function histSave(arr) {
+  try { localStorage.setItem(HIST_KEY, JSON.stringify(arr)); } catch(e) {}
+}
+
+// Build a fingerprint of current plan for duplicate detection
+function buildPlanFingerprint() {
+  if(!planResult || !_planSets) return null;
+  const widths = orders.map(r => +r.width).sort((a,b)=>a-b).join(",");
+  const orderNos = orders.map(r => r.saleorder).sort().join(",");
+  const jumbo = SETTINGS.jumboWidth;
+  return `J${jumbo}|W${widths}|O${orderNos}`;
+}
+
+// Auto-save plan to history (called after every successful run)
+function autoSavePlanToHistory() {
+  if(!planResult || !planResult.length) return;
+  const sets = _planSets || [];
+  const history = histLoad();
+  const fp = buildPlanFingerprint();
+  const now = new Date();
+  const dateStr = now.toLocaleDateString("en-IN");
+  const timeStr = now.toLocaleTimeString("en-IN",{hour:"2-digit",minute:"2-digit"});
+  const isoDate = now.toISOString().slice(0,10);
+
+  // Skip if exact duplicate already exists
+  const existing = history.find(h => h.fingerprint === fp);
+  if(existing) return; // silently skip duplicate
+
+  const snapshot = {
+    id: Date.now(),
+    fingerprint: fp,
+    date: dateStr,
+    time: timeStr,
+    isoDate: isoDate,
+    jumboWidth: SETTINGS.jumboWidth,
+    maxSlots: SETTINGS.maxNoSlit,
+    salesDoc: SETTINGS.salesDoc,
+    totalSets: sets.length,
+    totalOrders: planResult.length,
+    micron: (()=>{
+      for(const r of planResult){
+        const m = (r.material||"").match(/[A-Z]+(\d{2,3})/i) || (r.material||"").match(/(\d{2,3})\s*(?:mic|micron)/i);
+        if(m) return m[1];
+      }
+      return "XX";
+    })(),
+    autoSaved: true,
+    orders: planResult.map(r=>({
+      saleorder: r.saleorder,
+      width: r.width,
+      length: r.length,
+      material: r.material,
+      customer: r.customer||"",
+      orderqty: r.orderqty,
+      plannedqty: r.plannedqty,
+      numAssigned: r.numAssigned,
+    })),
+    sets: sets.map(s=>({
+      usedWidth: s.usedWidth,
+      offCut: SETTINGS.jumboWidth - s.usedWidth,
+      coreLabel: s.coreLabel||"",
+      slots: s.slots.filter(Boolean).map(sl=>({
+        width: sl.width,
+        saleorder: sl.saleorder,
+        material: sl.material,
+      }))
+    }))
+  };
+
+  history.unshift(snapshot);
+  histSave(history);
+  updateHistoryBadge();
+}
+
+function saveCurrentPlanToHistory() {
+  if(!planResult || !planResult.length) { toast("Pehle Slit Plan run karo!","warn"); return; }
+  const sets = _planSets || [];
+  const history = histLoad();
+  const fp = buildPlanFingerprint();
+  const now = new Date();
+  const dateStr = now.toLocaleDateString("en-IN"); // dd/mm/yyyy
+  const timeStr = now.toLocaleTimeString("en-IN",{hour:"2-digit",minute:"2-digit"});
+  const isoDate = now.toISOString().slice(0,10); // yyyy-mm-dd for grouping
+
+  // Check for duplicates
+  const existing = history.find(h => h.fingerprint === fp);
+  if(existing) {
+    const dupBanner = document.getElementById("dup-alert-banner");
+    const dupMsg = document.getElementById("dup-alert-msg");
+    dupMsg.textContent = `Yeh plan pehle se save hai — ${existing.date} ${existing.time} ko — Orders: ${existing.orders.map(o=>o.saleorder).join(", ")} | Widths: ${existing.orders.map(o=>o.width).join(", ")}`;
+    dupBanner.style.display = "flex";
+    toast("⚠ DUPLICATE PLAN — Pehle se save hai!", "err");
+    switchTab("history", null);
+    return;
+  }
+
+  // Build snapshot
+  const snapshot = {
+    id: Date.now(),
+    fingerprint: fp,
+    date: dateStr,
+    time: timeStr,
+    isoDate: isoDate,
+    jumboWidth: SETTINGS.jumboWidth,
+    maxSlots: SETTINGS.maxNoSlit,
+    salesDoc: SETTINGS.salesDoc,
+    totalSets: sets.length,
+    totalOrders: planResult.length,
+    micron: (()=>{
+      for(const r of planResult){
+        const m = (r.material||"").match(/[A-Z]+(\d{2,3})/i) || (r.material||"").match(/(\d{2,3})\s*(?:mic|micron)/i);
+        if(m) return m[1];
+      }
+      return "XX";
+    })(),
+    orders: planResult.map(r=>({
+      saleorder: r.saleorder,
+      width: r.width,
+      length: r.length,
+      material: r.material,
+      customer: r.customer||"",
+      orderqty: r.orderqty,
+      plannedqty: r.plannedqty,
+      numAssigned: r.numAssigned,
+    })),
+    sets: sets.map(s=>({
+      usedWidth: s.usedWidth,
+      offCut: SETTINGS.jumboWidth - s.usedWidth,
+      slots: s.slots.filter(Boolean).map(sl=>({
+        width: sl.width,
+        saleorder: sl.saleorder,
+        material: sl.material,
+      }))
+    }))
+  };
+
+  history.unshift(snapshot); // newest first
+  histSave(history);
+  updateHistoryBadge();
+  toast(`Plan saved to history ✅ — ${dateStr} ${timeStr}`);
+  switchTab("history", null);
+}
+
+function updateHistoryBadge() {
+  const history = histLoad();
+  const badge = document.getElementById("history-badge");
+  if(history.length > 0) {
+    badge.textContent = history.length;
+    badge.style.display = "inline";
+  } else {
+    badge.style.display = "none";
+  }
+}
+
+function clearAllHistory() {
+  if(!confirm("Poora plan history delete kar dein? Yeh action undo nahi hoga!")) return;
+  localStorage.removeItem(HIST_KEY);
+  updateHistoryBadge();
+  renderHistory();
+  toast("History cleared 🗑","warn");
+}
+
+function toggleHistFolder(dateKey) {
+  const plans = document.getElementById("histplans-"+dateKey);
+  const arrow = document.getElementById("histarrow-"+dateKey);
+  if(plans.classList.contains("open")) {
+    plans.classList.remove("open");
+    arrow.classList.remove("open");
+  } else {
+    plans.classList.add("open");
+    arrow.classList.add("open");
+  }
+}
+
+function deleteHistPlan(id) {
+  if(!confirm("Is plan ko history se hatayein?")) return;
+  const history = histLoad().filter(h=>h.id !== id);
+  histSave(history);
+  updateHistoryBadge();
+  renderHistory();
+  toast("Plan removed from history 🗑","warn");
+}
+
+function loadHistPlanToOrders(id) {
+  const snapshot = histLoad().find(h=>h.id===id);
+  if(!snapshot) return;
+  if(!confirm(`${snapshot.date} ${snapshot.time} ka plan load karein? Current orders replace ho jayenge.`)) return;
+  orders = snapshot.orders.map(o=>({
+    saleorder: o.saleorder, pos: 10,
+    length: o.length, width: o.width, core: 6, opt: 0,
+    roll: o.numAssigned||1, bal: 0,
+    orderqty: o.orderqty, plannedqty: o.plannedqty, qtyroll: 0,
+    material: o.material, customer: o.customer||""
+  }));
+  renderOrderTable();
+  updateTotQty();
+  switchTab("orders", null);
+  toast(`Plan loaded from ${snapshot.date} ✅`);
+}
+
+function exportSingleHistPlan(id) {
+  const snapshot = histLoad().find(h=>h.id===id);
+  if(!snapshot) return;
+  const wb = XLSX.utils.book_new();
+  const thinBorder = {
+    top:{style:"thin",color:{rgb:"000000"}},bottom:{style:"thin",color:{rgb:"000000"}},
+    left:{style:"thin",color:{rgb:"000000"}},right:{style:"thin",color:{rgb:"000000"}}
+  };
+
+  const headers = ["Sale Order","Width (mm)","Length (m)","Material","Customer","OrderQty","PlannedQty","Assigned Sets"];
+  const dataRows = snapshot.orders.map(o => [
+    o.saleorder, o.width, o.length, o.material, o.customer||"", +o.orderqty||0, +o.plannedqty||0, o.numAssigned||""
+  ]);
+  const allData = [
+    ["Plan Date", snapshot.date, "Time", snapshot.time, "Saved By", snapshot.autoSaved?"Auto":"Manual"],
+    ["Sales Doc", snapshot.salesDoc||"", "Jumbo Width", snapshot.jumboWidth||"", "Sets", snapshot.totalSets||""],
+    ["Micron", (snapshot.micron||"")+" μm", "Orders", snapshot.totalOrders||"", "", ""],
+    [],
+    headers,
+    ...dataRows
+  ];
+
+  // Sets detail
+  if(snapshot.sets && snapshot.sets.length) {
+    allData.push([]);
+    allData.push(["SET DETAILS"]);
+    allData.push(["Set #","Core","Used Width","Off-cut","Slots"]);
+    snapshot.sets.forEach((s,i) => {
+      allData.push([i+1, s.coreLabel||"6\"", s.usedWidth, s.offCut||"", (s.slots||[]).map(sl=>sl.width+"mm").join(", ")]);
+    });
+  }
+
+  const ws = XLSX.utils.aoa_to_sheet(allData);
+  const nRows = allData.length;
+  const nCols = Math.max(...allData.map(r=>r.length));
+  for(let r=0;r<nRows;r++) for(let c=0;c<nCols;c++){
+    const addr = XLSX.utils.encode_cell({r,c});
+    if(!ws[addr]) ws[addr] = {t:'z',v:""};
+    const isHeaderRow = r === 4;
+    ws[addr].s = {
+      font: (r<3||isHeaderRow) ? {bold:true,sz:isHeaderRow?10:9,color:{rgb:isHeaderRow?"FFFFFF":"003366"}} : {sz:9},
+      fill: r<3 ? {fgColor:{rgb:"E8F0FE"},patternType:"solid"} : isHeaderRow ? {fgColor:{rgb:"003366"},patternType:"solid"} : r%2===0 ? {fgColor:{rgb:"F5F8FF"},patternType:"solid"} : {fgColor:{rgb:"FFFFFF"},patternType:"solid"},
+      border: thinBorder,
+      alignment: {horizontal:"center",vertical:"center"}
+    };
+  }
+  ws['!cols'] = [{wch:14},{wch:9},{wch:10},{wch:14},{wch:16},{wch:11},{wch:12},{wch:12}];
+  XLSX.utils.book_append_sheet(wb, ws, "Plan");
+  const dateTag = (snapshot.isoDate||"").replace(/-/g,"");
+  XLSX.writeFile(wb, `SlitPlan_${snapshot.salesDoc||""}_ ${dateTag}.xlsx`);
+  toast("Plan Excel exported ✅");
+}
+
+function onMachineTypeChange() {
+  const mt = document.getElementById("s-machine-type")?.value || "secondary";
+  const mrpEl = document.getElementById("s-mrp");
+  if(mt === "primary") {
+    mrpEl.value = "001";
+    const badge = document.querySelector(".badge");
+    if(badge) badge.textContent = "PRIMARY MACHINE — 001";
+    toast("Primary Machine selected ✅ — 3\" + 6\" core plan alag alag sets mein banenge");
+  } else {
+    mrpEl.value = "002";
+    const badge = document.querySelector(".badge");
+    if(badge) badge.textContent = "SECONDARY MACHINE — 002";
+    toast("Secondary Machine selected ✅ — Sirf 6\" core, alag product code NAHI");
+  }
+  updateSettings();
+}
+
+function renderHistory() {
+  const history = histLoad();
+  const search = (document.getElementById("hist-search")?.value||"").trim().toLowerCase();
+  const container = document.getElementById("hist-container");
+  const summary = document.getElementById("hist-summary");
+  if(!container) return;
+
+  let filtered = history;
+  if(search) {
+    filtered = history.filter(h =>
+      h.date.includes(search) ||
+      h.isoDate.includes(search) ||
+      h.orders.some(o => o.saleorder.toLowerCase().includes(search) ||
+        String(o.width).includes(search) ||
+        (o.material||"").toLowerCase().includes(search) ||
+        (o.customer||"").toLowerCase().includes(search))
+    );
+  }
+
+  summary.textContent = `Total plans saved: ${history.length}${search ? ` | Showing: ${filtered.length} (search: "${search}")` : ""}`;
+
+  if(!filtered.length) {
+    container.innerHTML = `<div style="text-align:center;padding:40px;color:var(--muted);font-family:'Share Tech Mono';font-size:12px">
+      ${history.length ? "🔍 Search se koi plan nahi mila" : "📂 Koi plan save nahi — 'SAVE CURRENT PLAN TO HISTORY' click karo"}
+    </div>`;
+    return;
+  }
+
+  // Duplicate fingerprint detection across all saved plans
+  const fpCount = {};
+  history.forEach(h => { fpCount[h.fingerprint] = (fpCount[h.fingerprint]||0)+1; });
+
+  // Group by date (isoDate)
+  const dateGroups = {};
+  filtered.forEach(h => {
+    if(!dateGroups[h.isoDate]) dateGroups[h.isoDate] = [];
+    dateGroups[h.isoDate].push(h);
+  });
+
+  const sortedDates = Object.keys(dateGroups).sort((a,b)=>b.localeCompare(a));
+
+  container.innerHTML = sortedDates.map(isoDate => {
+    const plans = dateGroups[isoDate];
+    const hasDup = plans.some(p => fpCount[p.fingerprint] > 1);
+    const dateLabel = plans[0].date;
+    const safeKey = isoDate.replace(/-/g,"");
+
+    const planCards = plans.map(p => {
+      const isDup = fpCount[p.fingerprint] > 1;
+      const widthsList = [...new Set(p.orders.map(o=>o.width))].sort((a,b)=>b-a);
+      const orderNos = [...new Set(p.orders.map(o=>o.saleorder))];
+      const totalPlannedQty = p.orders.reduce((s,o)=>s+(+o.plannedqty||0),0);
+      return `
+      <div class="hist-plan-card ${isDup?'dup':''}">
+        ${isDup ? `<div class="dup-badge">🔴 DUPLICATE</div>` : ""}
+        ${p.autoSaved ? `<div style="position:absolute;top:8px;left:8px;background:#003d1f;color:#aaffcc;border:1px solid #006630;border-radius:10px;font-family:'Share Tech Mono';font-size:9px;padding:1px 8px">🤖 AUTO SAVED</div>` : ""}
+        <div class="hist-plan-meta" style="margin-top:${p.autoSaved?'22px':'0'}">
+          <span class="hist-tag">🕐 ${p.time}</span>
+          <span class="hist-tag green">📦 ${p.totalSets} Sets</span>
+          <span class="hist-tag green">📋 ${p.totalOrders} Orders</span>
+          <span class="hist-tag warn">📏 Jumbo: ${p.jumboWidth} mm</span>
+          <span class="hist-tag warn">🎞 ${p.micron} mic</span>
+          <span class="hist-tag ${isDup?'red':''}">Doc: ${p.salesDoc}</span>
+          <span class="hist-tag green">Qty: ${totalPlannedQty.toFixed(0)}</span>
+        </div>
+        <div style="font-family:'Share Tech Mono';font-size:10px;color:#7ad3ff;margin-bottom:5px">
+          Orders: ${orderNos.join(" • ")}
+        </div>
+        <div class="hist-slot-mini">
+          ${widthsList.map(w=>`<span class="hist-slot-w">${w}mm</span>`).join("")}
+        </div>
+        <div style="margin-top:8px;display:flex;gap:7px;flex-wrap:wrap">
+          <button class="btn btn-sap" style="font-size:10px;padding:3px 10px" onclick="loadHistPlanToOrders(${p.id})">📋 Load to Orders</button>
+          <button class="btn btn-success" style="font-size:10px;padding:3px 10px" onclick="exportSingleHistPlan(${p.id})">📊 Export Excel</button>
+          <button class="btn btn-danger" style="font-size:10px;padding:3px 10px" onclick="deleteHistPlan(${p.id})">🗑 Delete</button>
+          ${isDup ? `<span style="font-family:'Share Tech Mono';font-size:10px;color:#ff8888;align-self:center">⚠ Same plan already exists!</span>` : ""}
+        </div>
+      </div>`;
+    }).join("");
+
+    return `
+    <div class="hist-date-folder">
+      <div class="hist-date-hdr" onclick="toggleHistFolder('${safeKey}')">
+        <div style="font-size:18px">📅</div>
+        <div class="hist-date-label">${dateLabel}</div>
+        <div class="hist-date-count ${hasDup?'has-dup':''}">${plans.length} plan${plans.length>1?'s':''} ${hasDup?'⚠ DUPLICATE':''}</div>
+        <div class="hist-fold-arrow open" id="histarrow-${safeKey}">▶</div>
+      </div>
+      <div class="hist-plans open" id="histplans-${safeKey}">
+        ${planCards}
+      </div>
+    </div>`;
+  }).join("");
+}
+
+// ── DUPLICATE CHECK ON RUN ───────────────────────────
+function checkDuplicateOnRun() {
+  const fp = buildPlanFingerprint();
+  if(!fp) return;
+  const history = histLoad();
+  const existing = history.find(h => h.fingerprint === fp);
+  if(existing) {
+    const dupBanner = document.getElementById("dup-alert-banner");
+    const dupMsg = document.getElementById("dup-alert-msg");
+    dupMsg.textContent = `⚠ Yeh plan pehle ${existing.date} ${existing.time} ko ban chuka hai! Orders: ${existing.orders.map(o=>o.saleorder).join(", ")} | Widths: ${existing.orders.map(o=>o.width+"mm").join(", ")}`;
+    dupBanner.style.display = "flex";
+    const badge = document.getElementById("history-badge");
+    if(badge) { badge.style.background = "#ff444455"; badge.style.color = "#ff4444"; badge.style.borderColor = "#ff4444"; }
+  }
+}
+
+// ── HISTORY EXCEL EXPORT ──────────────────────────
+function exportHistoryExcel() {
+  const history = histLoad();
+  if(!history.length){ toast("History mein koi plan nahi!","warn"); return; }
+  const wb = XLSX.utils.book_new();
+
+  // Summary sheet
+  const summaryData = [
+    ["Date","Time","Sales Doc","Jumbo Width","Max Slits","Total Sets","Total Orders","Micron","Auto Saved","Orders","Widths"]
+  ];
+  history.forEach(h => {
+    summaryData.push([
+      h.date, h.time, h.salesDoc||"", h.jumboWidth||"", h.maxSlots||"",
+      h.totalSets||"", h.totalOrders||"", h.micron||"",
+      h.autoSaved ? "Auto" : "Manual",
+      h.orders.map(o=>o.saleorder).join(", "),
+      h.orders.map(o=>o.width+"mm").join(", ")
+    ]);
+  });
+
+  const thinBorder = {
+    top:{style:"thin",color:{rgb:"000000"}},bottom:{style:"thin",color:{rgb:"000000"}},
+    left:{style:"thin",color:{rgb:"000000"}},right:{style:"thin",color:{rgb:"000000"}}
+  };
+
+  const ws = XLSX.utils.aoa_to_sheet(summaryData);
+  const nRows = summaryData.length;
+  const nCols = summaryData[0].length;
+  for(let r=0;r<nRows;r++) for(let c=0;c<nCols;c++){
+    const addr = XLSX.utils.encode_cell({r,c});
+    if(!ws[addr]) ws[addr] = {t:'z',v:""};
+    ws[addr].s = {
+      font: r===0 ? {bold:true,sz:10,color:{rgb:"FFFFFF"}} : {sz:9},
+      fill: r===0 ? {fgColor:{rgb:"003366"},patternType:"solid"} : r%2===0 ? {fgColor:{rgb:"F0F5FF"},patternType:"solid"} : {fgColor:{rgb:"FFFFFF"},patternType:"solid"},
+      border: thinBorder,
+      alignment: {horizontal:"center",vertical:"center",wrapText:true}
+    };
+  }
+  ws['!cols'] = [{wch:12},{wch:8},{wch:14},{wch:10},{wch:9},{wch:9},{wch:9},{wch:7},{wch:9},{wch:30},{wch:25}];
+  ws['!rows'] = [{hpt:18},...Array(nRows-1).fill({hpt:15})];
+  XLSX.utils.book_append_sheet(wb, ws, "Plan History");
+
+  const dateStr = new Date().toISOString().slice(0,10).replace(/-/g,"");
+  XLSX.writeFile(wb, `PlanHistory_${dateStr}.xlsx`);
+  toast("History Excel downloaded ✅");
+}
+
+function exportHistoryPDF() {
+  const history = histLoad();
+  if(!history.length){ toast("History mein koi plan nahi!","warn"); return; }
+  const date = new Date().toLocaleDateString("en-IN");
+
+  const rows = history.map((h,i) => `
+    <tr style="background:${i%2===0?'#f5f8ff':'#ffffff'}">
+      <td>${i+1}</td>
+      <td><b>${h.date}</b></td>
+      <td>${h.time}</td>
+      <td>${h.salesDoc||'—'}</td>
+      <td>${h.jumboWidth||'—'}</td>
+      <td>${h.totalSets||0}</td>
+      <td>${h.totalOrders||0}</td>
+      <td>${h.micron||'—'} μm</td>
+      <td style="color:#006600">${h.autoSaved?'🤖 Auto':'💾 Manual'}</td>
+      <td style="font-size:9px">${h.orders.map(o=>o.saleorder).join(', ')}</td>
+      <td style="font-size:9px">${h.orders.map(o=>o.width+'mm').join(', ')}</td>
+    </tr>`).join("");
+
+  const html = `<html><head><title>Plan History</title><style>
+    body{font-family:Arial,sans-serif;font-size:10px;margin:14px}
+    h2{color:#003366;margin-bottom:4px}
+    .info{font-size:9px;color:#666;margin-bottom:10px}
+    table{width:100%;border-collapse:collapse}
+    th{background:#003366;color:#fff;padding:5px 6px;text-align:center;border:1px solid #aaa;font-size:9px}
+    td{padding:4px 5px;border:1px solid #ccc;text-align:center;vertical-align:middle}
+    @media print{button{display:none}@page{size:A3 landscape;margin:8mm}}
+  </style></head><body>
+  <h2>📂 Vacmet Slit Plan — History Report</h2>
+  <div class="info">Printed: ${date} | Total Plans: ${history.length}</div>
+  <table><thead><tr>
+    <th>#</th><th>Date</th><th>Time</th><th>Sales Doc</th><th>Jumbo W</th>
+    <th>Sets</th><th>Orders</th><th>Micron</th><th>Saved By</th><th>Order Nos</th><th>Widths</th>
+  </tr></thead><tbody>${rows}</tbody></table>
+  <script>window.onload=()=>{window.print();}<\/script>
+  </body></html>`;
+  const w = window.open("","_blank");
+  w.document.write(html); w.document.close();
+}
+
+// ── SLOT PICKER MODAL ──────────────────────────────
+let _slotPickerSetIdx = -1;
+let _slotPickerSlotIdx = -1;
+let _slotPickerSelectedWidth = null;
+
+function openSlotPicker(setIdx, slotIdx) {
+  _slotPickerSetIdx   = setIdx;
+  _slotPickerSlotIdx  = slotIdx;
+  _slotPickerSelectedWidth = null;
+
+  // Reset search fields
+  const ids = ["spm-search-so","spm-search-w","spm-search-len","spm-manual-input"];
+  ids.forEach(id => { const el = document.getElementById(id); if(el) el.value = ""; });
+
+  // Set label
+  const label = document.getElementById("spm-set-label");
+  if(label) label.textContent = `Set ${setIdx+1} — Slot ${slotIdx+1}`;
+
+  renderSlotPickerList();
+
+  const overlay = document.getElementById("slot-picker-overlay");
+  overlay.classList.add("show");
+  // Focus manual input
+  setTimeout(() => { const el = document.getElementById("spm-manual-input"); if(el) el.focus(); }, 100);
+}
+
+function closeSlotPicker() {
+  document.getElementById("slot-picker-overlay").classList.remove("show");
+  _slotPickerSetIdx = -1;
+  _slotPickerSlotIdx = -1;
+  _slotPickerSelectedWidth = null;
+}
+
+function renderSlotPickerList() {
+  const soQ  = (document.getElementById("spm-search-so")?.value  || "").trim().toLowerCase();
+  const wQ   = +document.getElementById("spm-search-w")?.value   || 0;
+  const lenQ = +document.getElementById("spm-search-len")?.value || 0;
+
+  // Build list from Sales Orders (all orders in planning)
+  let rows = orders.map((r,i) => ({...r, _origIdx: i}));
+
+  if(soQ)  rows = rows.filter(r => String(r.saleorder||"").toLowerCase().includes(soQ));
+  if(wQ)   rows = rows.filter(r => +r.width === wQ);
+  if(lenQ) rows = rows.filter(r => String(r.length).includes(String(lenQ)));
+
+  const listEl = document.getElementById("spm-order-list");
+  if(!listEl) return;
+
+  if(!rows.length) {
+    listEl.innerHTML = `<div style="padding:20px;text-align:center;font-family:'Share Tech Mono';font-size:11px;color:var(--muted)">
+      Koi order nahi mila — Manual width type karo oopar ✏
+    </div>`;
+    return;
+  }
+
+  listEl.innerHTML = rows.map((r,i) => {
+    const isSelected = _slotPickerSelectedWidth !== null && _slotPickerSelectedWidth === +r.width && document.getElementById(`spm-row-${i}`)?.classList?.contains("selected");
+    return `<div class="spm-order-row ${isSelected?'selected':''}" id="spm-row-${i}" onclick="selectSlotPickerRow(${+r.width}, this)">
+      <div class="spm-or-so">${r.saleorder||'—'}</div>
+      <div class="spm-or-w">${r.width} mm</div>
+      <div class="spm-or-len">L: ${r.length||'—'}m</div>
+      <div class="spm-or-mat">${r.material||'—'}</div>
+      <div class="spm-or-info">Roll: ${r.roll||0} | Bal: ${r.bal||0} | Pos: ${r.pos||0}</div>
+      <div style="font-family:'Share Tech Mono';font-size:10px;color:var(--accent)">↩ Select</div>
+    </div>`;
+  }).join("");
+}
+
+function selectSlotPickerRow(width, el) {
+  _slotPickerSelectedWidth = width;
+  // Highlight selected row
+  document.querySelectorAll(".spm-order-row").forEach(r => r.classList.remove("selected"));
+  if(el) el.classList.add("selected");
+  // Fill manual input
+  const manIn = document.getElementById("spm-manual-input");
+  if(manIn) manIn.value = width;
+}
+
+function confirmSlotPicker() {
+  // Priority: manual input first, then selected row
+  const manIn  = document.getElementById("spm-manual-input");
+  const manVal = manIn ? +manIn.value : 0;
+  const w = manVal > 0 ? manVal : (_slotPickerSelectedWidth || 0);
+
+  if(!w || w <= 0) {
+    toast("Width select karo ya type karo!","warn");
+    return;
+  }
+  closeSlotPicker();
+  addManualSlot(_slotPickerSetIdx, _slotPickerSlotIdx, w);
+}
+
+// Close on overlay click
+document.addEventListener("DOMContentLoaded", () => {
+  const overlay = document.getElementById("slot-picker-overlay");
+  if(overlay) overlay.addEventListener("click", function(e){ if(e.target === this) closeSlotPicker(); });
+});
+
+// ── FINAL PLAN PDF (Exact Screenshot Format) ───────
+// Matches: "Primary Slitting Plan: XXXXX"
+// Per set: Product Code | Core ID | Micron | Plan/CUST/O.NO | Priority | 1..N widths | Slit Total | Accept Len | Slit Len | No Lots | Length(off)
+function generateFinalPlanPDF() {
+  if(!planResult || !planResult.length){ toast("Pehle Slit Plan run karo!","warn"); return; }
+  const sets = _planSets || [];
+  const jumbo = SETTINGS.jumboWidth;
+  const maxSlots = SETTINGS.maxNoSlit;
+
+  const now = new Date();
+  const dateDisp = now.toLocaleDateString("en-IN");
+  const timeDisp = now.toLocaleTimeString("en-IN",{hour:"2-digit",minute:"2-digit"});
+  const printedDT = `${dateDisp} ${timeDisp}`;
+
+  // Micron detection
+  const allMats = planResult.map(r=>r.material||"").filter(Boolean);
+  let micron = "XX";
+  for(const mat of allMats){
+    const m = mat.match(/[A-Z]+(\d{2,3})/i) || mat.match(/(\d{2,3})\s*(?:mic|micron|μm)/i);
+    if(m){ micron = m[1]; break; }
+  }
+
+  // Plan number = Sales Doc
+  const planNo = SETTINGS.salesDoc || "—";
+  const machineType = document.getElementById("s-machine-type")?.value || "secondary";
+  const planTitle = (machineType === "primary" ? "Primary" : "Secondary") + " Slitting Plan:";
+
+  // Determine max slots actually used across ACTIVE sets only
+  let maxUsedSlot = 0;
+  sets.filter(s=>s.slots.some(Boolean)).forEach(s => {
+    for(let c = maxSlots-1; c >= 0; c--){ if(s.slots[c]){ if(c+1>maxUsedSlot) maxUsedSlot=c+1; break; } }
+  });
+  const displaySlots = Math.max(maxUsedSlot, 1);
+
+  // Slot header cells
+  let slotHdrCells = "";
+  for(let c=1; c<=displaySlots; c++) slotHdrCells += `<th class="slotnum">${c}</th>`;
+
+  // Filter out completely empty sets (all slots null/deleted by user)
+  const activeSets = sets.filter(s => s.slots.some(Boolean));
+
+  // Running time (dummy - use active sets as proxy)
+  const runningHrs = (activeSets.length * 0.83).toFixed(2);
+
+  // ── Build set rows — only non-empty sets ──
+  let setRowsHtml = "";
+  activeSets.forEach((s, si) => {
+    const off = jumbo - s.usedWidth;
+    const setOrigIdxs = [...new Set(s.slots.filter(Boolean).map(sl=>sl.origIdx).filter(i=>i>=0))];
+    const firstOrd = setOrigIdxs.length > 0 ? orders[setOrigIdxs[0]] : (planResult[0]||{});
+    // Product Code: use material field exactly as entered
+    const filmType  = (firstOrd?.material || allMats[0] || "—").trim();
+    // Core: show from order core field (e.g. 6 → '6"')
+    const coreLabel = s.coreLabel || (firstOrd?.core ? `${firstOrd.core}"` : '6"');
+    const accLen    = firstOrd?.length ? String(firstOrd.length) : "—";
+    const slitLen   = firstOrd?.length ? String(firstOrd.length) : "—";
+    const noLots    = setOrigIdxs.length || s.slots.filter(Boolean).length;
+    const posVal    = firstOrd?.pos || 1;
+
+    // PLAN row widths
+    let planCells = "", custCells = "", onoCells = "";
+    for(let c=0; c<displaySlots; c++){
+      const slot = s.slots[c];
+      if(slot){
+        const ord = (slot.origIdx >= 0 && slot.origIdx < orders.length) ? orders[slot.origIdx] : null;
+        const custName = ord ? (ord.customer?.trim() || ord.material || "—") : (slot.origIdx===-1?"MANUAL":"—");
+        const soNo     = ord ? (ord.saleorder || "—") : (slot.origIdx===-1?"MANUAL":"—");
+        planCells += `<td class="w-cell">${slot.width}</td>`;
+        custCells += `<td class="cust-cell">${custName}</td>`;
+        onoCells  += `<td class="ono-cell">${soNo}</td>`;
+      } else {
+        planCells += `<td class="empty-cell"></td>`;
+        custCells += `<td class="empty-cell"></td>`;
+        onoCells  += `<td class="empty-cell"></td>`;
+      }
+    }
+
+    // Core value for this set (from order's core field)
+    const coreVal = firstOrd?.core || (s.coreLabel ? s.coreLabel.replace('"','') : 6);
+
+    // Summary right-side cells (rowspan=3 for PLAN/CUST/O.NO)
+    setRowsHtml += `
+      <tr class="plan-row">
+        <td class="prodcode-cell" rowspan="3">${filmType}</td>
+        <td class="thick-cell" rowspan="3">${micron}</td>
+        <td class="thick-cell" rowspan="3" style="font-size:9pt;color:#003366">${coreVal}</td>
+        <td class="pos-cell" rowspan="3">${posVal}</td>
+        <td class="pri-cell" rowspan="3">${si+1}</td>
+        <td class="type-cell">PLAN</td>
+        ${planCells}
+        <td class="sum-cell" rowspan="3">${s.usedWidth}</td>
+        <td class="sum-cell" rowspan="3">${accLen}-${slitLen}</td>
+        <td class="sum-cell" rowspan="3">${slitLen}</td>
+        <td class="sum-cell" rowspan="3">${noLots}</td>
+        <td class="sum-cell off-cell ${off<0?'over':''}" rowspan="3">${off}</td>
+      </tr>
+      <tr class="cust-row">
+        <td class="type-cell">CUST</td>
+        ${custCells}
+      </tr>
+      <tr class="ono-row">
+        <td class="type-cell">O.NO</td>
+        ${onoCells}
+      </tr>
+      <tr class="sep-row"><td colspan="${6+displaySlots+5}"></td></tr>`;
+  });
+
+  // Signature block
+  const sigHtml = `
+    <div class="sig-row">
+      <div class="sig-box"><div class="sig-name">Rahul Singh</div><div class="sig-role">Checked by:<br>PPC — Production Planning</div></div>
+      <div class="sig-box"><div class="sig-name">&nbsp;</div><div class="sig-role">Endorsed by:<br>Head — Production</div></div>
+      <div class="sig-box"><div class="sig-name">&nbsp;</div><div class="sig-role">Endorsed by:<br>Executive — QA</div></div>
+    </div>`;
+
+  const html = `<!DOCTYPE html>
+<html><head><meta charset="UTF-8"/>
+<title>${planTitle} ${planNo}</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Arial Narrow',Arial,sans-serif;font-size:8.5pt;background:#fff;color:#000;padding:8mm}
+
+/* TOP HEADER */
+.plan-header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:4mm;padding-bottom:3mm;border-bottom:2.5px solid #333}
+.plan-title-block{}
+.plan-title{font-size:16pt;font-weight:700;color:#222;letter-spacing:0.5px}
+.plan-number{font-size:16pt;font-weight:700;color:#cc6600;margin-left:8px}
+.plan-meta-right{text-align:right;font-size:7.5pt;color:#444}
+.plan-meta-right b{color:#000}
+.running-time{font-size:9pt;color:#555;margin-top:3px}
+
+/* MAIN PLAN TABLE */
+.plan-tbl{width:100%;border-collapse:collapse;margin-bottom:5mm;font-size:7.5pt}
+.plan-tbl thead tr th{background:#c8d8f8;color:#000;font-weight:700;text-align:center;border:1px solid #555;padding:2px 3px;white-space:nowrap;font-size:7pt}
+.plan-tbl thead tr th.colgrp{background:#003366;color:#fff;font-size:7pt}
+
+/* Column type cells */
+.prodcode-cell{background:#e8eefc;font-weight:700;font-size:7pt;text-align:center;border:1px solid #888;padding:2px 3px;vertical-align:middle;max-width:70px;word-break:break-word}
+.thick-cell{background:#e8eefc;font-weight:700;text-align:center;border:1px solid #888;padding:2px 3px;vertical-align:middle;font-size:7.5pt}
+.pos-cell{background:#e8eefc;font-weight:700;text-align:center;border:1px solid #888;padding:2px 3px;vertical-align:middle;font-size:7.5pt}
+.pri-cell{background:#e8eefc;font-weight:700;text-align:center;border:1px solid #888;padding:2px 3px;vertical-align:middle;font-size:9pt;color:#003366}
+.type-cell{background:#dde8ff;font-weight:700;color:#003366;font-size:6.5pt;text-align:center;border:1px solid #888;padding:2px 4px;white-space:nowrap}
+
+/* Slot cells */
+.slotnum{background:#1a3a6c;color:#fff;text-align:center;font-size:6.5pt;padding:1px 3px;border:1px solid #003366}
+.w-cell{background:#d4f0d4;font-weight:700;color:#004400;font-size:8pt;text-align:center;border:1px solid #558844;padding:2px 3px}
+.cust-cell{background:#fffbe6;color:#553300;font-size:6pt;text-align:center;border:1px solid #ddcc88;padding:1px 2px;word-break:break-word}
+.ono-cell{background:#f0efff;color:#220066;font-size:6pt;text-align:center;border:1px solid #9988cc;padding:1px 2px;word-break:break-word}
+.empty-cell{background:#f8f8f8;border:1px solid #ddd}
+
+/* Summary right cells */
+.sum-cell{background:#003366;color:#fff;font-weight:700;font-size:8pt;text-align:center;border:1.5px solid #003366;vertical-align:middle;padding:2px 4px;white-space:nowrap}
+.sum-cell.off-cell{background:#004400;font-size:9pt}
+.sum-cell.over{background:#8b0000;color:#ffcccc}
+
+/* Row types */
+.plan-row td{vertical-align:middle}
+.cust-row td{vertical-align:middle}
+.ono-row td{vertical-align:middle}
+.sep-row td{height:3px;background:#e0e8f8;border:none;padding:0}
+
+/* Core ID column (Deckle Width header area) */
+.deckle-header{background:#c8d8f8;font-weight:700;color:#003366}
+
+/* Signature */
+.sig-row{display:flex;gap:20mm;margin-top:6mm;padding-top:4mm;border-top:1px solid #aaa}
+.sig-box{flex:1;border-top:1.5px solid #333;padding-top:3mm}
+.sig-name{font-size:10pt;font-weight:700;color:#003366;min-height:14mm}
+.sig-role{font-size:7.5pt;color:#444;margin-top:2mm}
+
+/* Summary bar */
+.summary-bar{background:#f0f5ff;border:1.5px solid #003366;border-radius:3px;padding:3mm 5mm;margin-bottom:4mm;font-size:8.5pt;display:flex;gap:8mm;flex-wrap:wrap}
+.summary-bar .sv{font-weight:700;color:#003366;font-size:10pt}
+
+@media print{
+  body{padding:5mm}
+  .no-print{display:none}
+  @page{size:A3 landscape;margin:6mm}
+}
+</style></head><body>
+
+<div class="page-header" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:3mm">
+  <div>
+    <span class="plan-title">${planTitle}</span>
+    <span class="plan-number">${planNo}</span>
+    <div style="font-size:8pt;color:#555;margin-top:1mm">Page 1 of 1</div>
+  </div>
+  <div style="text-align:right;font-size:8pt;color:#444">
+    <div>Printed Date &amp; Time: <b>${printedDT}</b></div>
+    <div class="running-time">Running Time: <b>${runningHrs}</b> hrs</div>
+  </div>
+</div>
+
+<!-- SUMMARY BAR -->
+<div class="summary-bar">
+  <span>Jumbo Width: <span class="sv">${jumbo} mm</span></span>
+  <span>Total Sets: <span class="sv">${activeSets.length}</span></span>
+  <span>Max Slits: <span class="sv">${maxSlots}</span></span>
+  <span>Micron: <span class="sv">${micron} μm</span></span>
+  <span>Product Code: <span class="sv">${allMats[0]||"—"}</span></span>
+  <span>Planned Qty: <span class="sv">${planResult.reduce((s,r)=>s+(+r.plannedqty||0),0).toFixed(3)}</span></span>
+  <span>Sales Doc: <span class="sv">${planNo}</span></span>
+  <span>MRP: <span class="sv">${SETTINGS.mrp}</span></span>
+</div>
+
+<!-- MAIN PLAN TABLE -->
+<table class="plan-tbl">
+  <thead>
+    <tr>
+      <th class="deckle-header" rowspan="2">Product<br>Code</th>
+      <th class="deckle-header" rowspan="2">Thick<br>ness</th>
+      <th class="deckle-header" rowspan="2">Core</th>
+      <th class="deckle-header" rowspan="2">Pos</th>
+      <th class="deckle-header" rowspan="2">Pri<br>ority</th>
+      <th class="deckle-header" rowspan="2">Type</th>
+      <th class="colgrp" colspan="${displaySlots}">Deckle Width</th>
+      <th class="deckle-header" rowspan="2">Slit Total<br>Width<br>(mm)</th>
+      <th class="deckle-header" rowspan="2">Accept<br>Length</th>
+      <th class="deckle-header" rowspan="2">Slit Length<br>(Mtrs)</th>
+      <th class="deckle-header" rowspan="2">No of<br>Lots</th>
+      <th class="deckle-header" rowspan="2">Length<br>(off-cut)<br>(mm)</th>
+    </tr>
+    <tr>
+      ${slotHdrCells}
+    </tr>
+  </thead>
+  <tbody>
+    ${setRowsHtml}
+  </tbody>
+</table>
+
+${sigHtml}
+
+<div class="no-print" style="margin-top:8mm;text-align:center">
+  <button onclick="window.print()" style="background:#003366;color:#fff;border:none;padding:8px 28px;font-size:12pt;border-radius:4px;cursor:pointer;font-weight:700">🖨 PRINT / SAVE AS PDF</button>
+  <button onclick="window.close()" style="background:#888;color:#fff;border:none;padding:8px 18px;font-size:11pt;border-radius:4px;cursor:pointer;margin-left:10px">✕ Close</button>
+</div>
+
+</body></html>`;
+
+  const w = window.open("","_blank","width=1200,height=800");
+  if(!w){ toast("Popup blocked! Browser settings mein allow karo.","err"); return; }
+  w.document.write(html);
+  w.document.close();
+  toast("Final Plan PDF window opened ✅ — Print karo ya Ctrl+P se PDF save karo");
+}
+
+// ── REGENERATE PLANNING SHEET FROM CURRENT GRID ────
+// User grid edit ke baad DONE dabata hai → Planning Sheet update hoti hai
+// Current _planSets state use hoti hai — NO re-optimization, sirf current grid se render
+function regeneratePlanFromGrid() {
+  if(!_planSets || !_planSets.length) {
+    toast("Pehle planning run karo!","warn"); return;
+  }
+
+  // ✅ COMPACT: Remove null slots from each set and remove fully-empty sets
+  _planSets.forEach(s => {
+    s.slots = s.slots.filter(Boolean); // remove nulls — compact the array
+    s.usedWidth = s.slots.reduce((sum, sl) => sum + sl.width, 0);
+  });
+  _planSets = _planSets.filter(s => s.slots.length > 0); // remove empty sets
+
+  const sets = _planSets;
+  if(!sets.length) {
+    toast("Grid mein koi active set nahi! Pehle slots add karo.","warn"); return;
+  }
+  const jumbo = SETTINGS.jumboWidth;
+
+  // Rebuild planResult from current _planSets state (current grid slots)
+  // Sirf woh orders jo _planSets mein ab bhi assigned hain
+  const assignedOrigIdxs = new Set();
+  sets.forEach(s => s.slots.forEach(slot => { if(slot && slot.origIdx >= 0) assignedOrigIdxs.add(slot.origIdx); }));
+
+  const newPlanResult = orders
+    .map((r, origIdx) => {
+      if(!assignedOrigIdxs.has(origIdx)) return null; // skip deleted/unassigned orders
+      const assignedSlots = [];
+      sets.forEach((s, setIdx) => {
+        s.slots.forEach((slot, slotPos) => {
+          if(slot && slot.origIdx === origIdx) {
+            assignedSlots.push({ setIdx, slotPos: slotPos+1, width: slot.width });
+          }
+        });
+      });
+      const numAssigned = assignedSlots.length;
+      const slitWidth = numAssigned > 0 ? assignedSlots.reduce((sum,sl) => sum + sl.width, 0) : 0;
+      return { ...r, assignedSlots, numAssigned, slitWidth };
+    })
+    .filter(Boolean); // null entries hata do
+
+  planResult = newPlanResult;
+
+  // Rebuild resultsRows from current sets (only non-empty)
+  const activeSetsRegen = sets.filter(s => s.slots.some(Boolean));
+  const resultsRows = activeSetsRegen.map((s, setIdx) => {
+    const off = jumbo - s.usedWidth;
+    return { slitWidth: s.usedWidth, off, sets:1, trim:0, totOff:off, coreLabel: s.coreLabel||"", setIdx };
+  });
+
+  // Re-render Full Planning Sheet + Results — uses current _planSets (no re-optimization)
+  // Only update the planning table and results, NOT the slot grid (grid already shows current state)
+  const totalPlanned = planResult.reduce((s,r)=>s+(+r.plannedqty||0),0);
+  const totalOrders  = planResult.length;
+  const bestSet      = activeSetsRegen.reduce((best,s) => s.usedWidth > best ? s.usedWidth : best, 0);
+  const worstOff     = jumbo - activeSetsRegen.reduce((best,s) => s.usedWidth < best ? s.usedWidth : best, jumbo);
+  const statusCls    = (jumbo - worstOff)/jumbo > 0.95 ? "ok" : (jumbo - worstOff)/jumbo > 0.85 ? "warn" : "bad";
+
+  document.getElementById("stats-bar").innerHTML = `
+    <div class="stat-box"><div class="stat-val ok">${activeSetsRegen.length}</div><div class="stat-label">Total Sets</div></div>
+    <div class="stat-box"><div class="stat-val ok">${totalOrders}</div><div class="stat-label">Orders</div></div>
+    <div class="stat-box"><div class="stat-val ${statusCls}">${bestSet}</div><div class="stat-label">Max Slit Width</div></div>
+    <div class="stat-box"><div class="stat-val">${jumbo}</div><div class="stat-label">Jumbo Width</div></div>
+    <div class="stat-box"><div class="stat-val warn">${worstOff}</div><div class="stat-label">Max Off-cut</div></div>
+    <div class="stat-box"><div class="stat-val ok">${totalPlanned.toFixed(0)}</div><div class="stat-label">Tot Planned Qty</div></div>
+  `;
+
+  // Update Full Planning Sheet table
+  let thtml = `<table><thead><tr>
+    <th style="background:#1a3a5c;color:#7ad3ff">Sale Order</th>
+    <th style="background:#1a3a5c;color:#7ad3ff">Pos</th>
+    <th style="background:#2a0035;color:#ff99dd">Length</th>
+    <th style="background:#2a0035;color:#ff99dd">Width</th>
+    <th style="background:#00b36622;color:#7fff00">Display W</th>
+    <th style="background:#2a0035;color:#ff99dd">Core</th>
+    <th style="background:#2a0035;color:#ff99dd">Roll</th>
+    <th style="background:#2a0035;color:#ff99dd">Bal</th>
+    <th style="background:#003020;color:#aaffcc">OrderQty</th>
+    <th style="background:#003020;color:#aaffcc">PlannedQty</th>
+    <th style="background:#003020;color:#aaffcc">Qty/Roll</th>
+    <th style="background:#2a0035;color:#ff99dd">Product Code</th>
+    <th style="background:#1a3a5c;color:#ffdd88">Customer</th>
+    <th style="background:#332200;color:var(--warn)">Assigned</th>
+    <th style="background:#332200;color:var(--warn)">Slit Width</th>
+  </tr></thead><tbody>`;
+  planResult.forEach(r => {
+    const dw = r._displayWidth || r.width;
+    const isDupW = String(dw) !== String(+r.width);
+    thtml += `<tr>
+      <td class="td-blue">${r.saleorder}</td>
+      <td class="td-blue">${r.pos}</td>
+      <td class="td-pink">${r.length}</td>
+      <td class="td-green" style="color:var(--warn);font-weight:700">${r.width}</td>
+      <td style="background:#002200;color:#7fff00;font-weight:700;font-family:'Share Tech Mono'">${dw}${isDupW?'<span style="color:#ff6b35;font-size:9px"> ★dup</span>':''}</td>
+      <td class="td-pink">${r.core}</td>
+      <td class="td-green">${r.roll}</td>
+      <td class="td-green">${r.bal}</td>
+      <td class="td-green">${(+r.orderqty).toFixed(3)}</td>
+      <td class="td-green">${(+r.plannedqty).toFixed(3)}</td>
+      <td class="td-green">${(+r.qtyroll).toFixed(3)}</td>
+      <td class="td-pink">${r.material}</td>
+      <td class="td-blue" style="color:#ffdd88">${r.customer||'—'}</td>
+      <td style="background:#332200;color:var(--warn);font-weight:700;font-family:'Share Tech Mono'">${r.numAssigned}</td>
+      <td style="background:#332200;color:var(--accent);font-weight:700;font-family:'Share Tech Mono'">${r.slitWidth}</td>
+    </tr>`;
+  });
+  thtml += `</tbody></table>`;
+  document.getElementById("plan-table-wrap").innerHTML = thtml;
+
+  // Update Results table (only active/non-empty sets)
+  let rtHtml = "";
+  const groupedResults = {};
+  activeSetsRegen.forEach((s) => {
+    const key = s.usedWidth + (s.coreLabel || "");
+    if (!groupedResults[key]) {
+      groupedResults[key] = { slitWidth: s.usedWidth, off: jumbo - s.usedWidth, sets: 0, coreLabel: s.coreLabel || "", totalJumboQty: 0 };
+    }
+    groupedResults[key].sets += 1;
+    const setOrderIdxs = new Set(s.slots.filter(Boolean).map(sl => sl.origIdx).filter(i => i >= 0));
+    groupedResults[key].totalJumboQty += [...setOrderIdxs].reduce((sum, oi) => sum + (+orders[oi]?.plannedqty || 0), 0);
+  });
+  Object.values(groupedResults).forEach(res => {
+    const pct = ((res.slitWidth / jumbo) * 100).toFixed(1);
+    rtHtml += `<tr>
+      <td class="r-slit">${res.slitWidth}${res.coreLabel ? ` <span style="color:#ffd700;font-size:9px">${res.coreLabel}</span>` : ""}</td>
+      <td class="r-off">${res.off}</td>
+      <td class="r-sets">${res.sets}</td>
+      <td class="r-trim">—</td>
+      <td class="r-totoff">${res.off * res.sets}</td>
+      <td class="r-jumbo">${jumbo}</td>
+      <td class="r-qty">${res.totalJumboQty.toFixed(3)}</td>
+      <td style="color:${pct > 95 ? 'var(--green)' : pct > 85 ? 'var(--warn)' : 'var(--danger)'};">${pct}%</td>
+    </tr>`;
+  });
+  document.getElementById("results-tbody").innerHTML = rtHtml;
+
+  const totalSlitPrd = activeSetsRegen.reduce((s,set)=>s+set.usedWidth,0);
+  document.getElementById("r-sltprd-val").textContent = totalSlitPrd;
+  document.getElementById("r-jumboprd-val").textContent = (totalSlitPrd/1000).toFixed(3);
+  document.getElementById("h-sltprd").textContent = totalSlitPrd;
+  document.getElementById("h-jumboprd").textContent = (totalSlitPrd/1000).toFixed(3);
+  updateTotQty();
+
+  // ✅ Re-render the slot grid to reflect compacted state (no gaps)
+  _reRenderSlotGrid();
+
+  toast("✅ Planning Sheet updated! Grid ke current changes reflect ho gaye.", "ok");
+}
+
+// ── EXCEL-LIKE CELL SELECTION SUM ─────────────────
+// Click any table cell to select it. Ctrl+Click to add to selection.
+// Drag across cells to select range. Shows Sum/Count/Avg/Min/Max in bottom bar.
+let _selectedCells = new Set();
+let _isDragging = false;
+let _dragStartCell = null;
+
+function _getCellNumericValue(td) {
+  // Extract numeric value from cell text (ignore non-numeric content)
+  const text = (td.innerText || td.textContent || "").trim();
+  // Remove commas, currency symbols, % signs
+  const cleaned = text.replace(/[₹$€%,]/g, "").trim();
+  const val = parseFloat(cleaned);
+  return isNaN(val) ? null : val;
+}
+
+function _updateCellSumBar() {
+  const bar = document.getElementById("cell-sum-bar");
+  const values = [];
+  _selectedCells.forEach(td => {
+    const v = _getCellNumericValue(td);
+    if(v !== null) values.push(v);
+  });
+  if(values.length === 0) {
+    bar.style.display = "none";
+    return;
+  }
+  bar.style.display = "flex";
+  const sum = values.reduce((a,b) => a+b, 0);
+  const avg = sum / values.length;
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  document.getElementById("csb-count").textContent = values.length;
+  document.getElementById("csb-sum").textContent = sum % 1 === 0 ? sum.toLocaleString() : sum.toFixed(3);
+  document.getElementById("csb-avg").textContent = avg.toFixed(3);
+  document.getElementById("csb-min").textContent = min % 1 === 0 ? min.toLocaleString() : min.toFixed(3);
+  document.getElementById("csb-max").textContent = max % 1 === 0 ? max.toLocaleString() : max.toFixed(3);
+}
+
+function clearCellSelection() {
+  _selectedCells.forEach(td => td.classList.remove("cell-selected"));
+  _selectedCells.clear();
+  _updateCellSumBar();
+}
+
+function _toggleCellSelect(td, addToSelection) {
+  if(!addToSelection) {
+    // Clear previous selection unless Ctrl held
+    _selectedCells.forEach(c => { if(c !== td) c.classList.remove("cell-selected"); });
+    _selectedCells.clear();
+  }
+  if(_selectedCells.has(td)) {
+    _selectedCells.delete(td);
+    td.classList.remove("cell-selected");
+  } else {
+    _selectedCells.add(td);
+    td.classList.add("cell-selected");
+  }
+  _updateCellSumBar();
+}
+
+function _selectCellRange(startTd, endTd) {
+  // Select all cells in a rectangular range between startTd and endTd
+  const startTable = startTd.closest("table");
+  const endTable = endTd.closest("table");
+  if(!startTable || startTable !== endTable) return;
+
+  const rows = startTable.querySelectorAll("tr");
+  let startR = -1, startC = -1, endR = -1, endC = -1;
+  rows.forEach((row, ri) => {
+    const cells = row.querySelectorAll("td, th");
+    cells.forEach((cell, ci) => {
+      if(cell === startTd) { startR = ri; startC = ci; }
+      if(cell === endTd) { endR = ri; endC = ci; }
+    });
+  });
+  if(startR < 0 || endR < 0) return;
+
+  const r1 = Math.min(startR, endR), r2 = Math.max(startR, endR);
+  const c1 = Math.min(startC, endC), c2 = Math.max(startC, endC);
+
+  // Clear previous non-ctrl selection
+  _selectedCells.forEach(c => c.classList.remove("cell-selected"));
+  _selectedCells.clear();
+
+  rows.forEach((row, ri) => {
+    if(ri < r1 || ri > r2) return;
+    const cells = row.querySelectorAll("td");
+    cells.forEach((cell, ci) => {
+      if(ci >= c1 && ci <= c2) {
+        _selectedCells.add(cell);
+        cell.classList.add("cell-selected");
+      }
+    });
+  });
+  _updateCellSumBar();
+}
+
+// Event listeners for cell selection
+document.addEventListener("mousedown", function(e) {
+  const td = e.target.closest("td");
+  if(!td) return;
+  // Skip if clicking on input, button, or select elements
+  if(e.target.closest("input,button,select,a,.slot-add-btn,.slot-edit")) return;
+
+  _isDragging = true;
+  _dragStartCell = td;
+  _toggleCellSelect(td, e.ctrlKey || e.metaKey);
+  e.preventDefault(); // prevent text selection during drag
+});
+
+document.addEventListener("mousemove", function(e) {
+  if(!_isDragging || !_dragStartCell) return;
+  const td = e.target.closest("td");
+  if(!td) return;
+  _selectCellRange(_dragStartCell, td);
+});
+
+document.addEventListener("mouseup", function() {
+  _isDragging = false;
+});
+
+// Escape key to clear selection
+document.addEventListener("keydown", function(e) {
+  if(e.key === "Escape") clearCellSelection();
+});
+
+// ── INIT ──────────────────────────────────────────
+loadSampleData();
+updateHistoryBadge();
+renderHistory();
+</script>
+</body>
+</html>
