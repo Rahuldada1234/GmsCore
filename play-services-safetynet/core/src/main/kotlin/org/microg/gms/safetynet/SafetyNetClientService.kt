@@ -41,7 +41,9 @@ import java.net.URLEncoder
 import java.util.*
 
 private const val TAG = "GmsSafetyNet"
-private const val DEFAULT_API_KEY = "AIzaSyDqVnJBjE5ymo--oBJt3On7HQx9xNm1RHA"
+// NOTE: API key should be provided by the calling application, not hardcoded.
+// This fallback is intentionally left empty to avoid leaking credentials.
+private const val DEFAULT_API_KEY = ""
 
 class SafetyNetClientService : BaseService(TAG, GmsService.SAFETY_NET_CLIENT) {
     override fun handleServiceRequest(callback: IGmsCallbacks, request: GetServiceRequest, service: GmsService) {

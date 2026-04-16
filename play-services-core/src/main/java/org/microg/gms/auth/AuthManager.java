@@ -134,7 +134,7 @@ public class AuthManager {
     }
 
     public String peekAuthToken() {
-        Log.d(TAG, "peekAuthToken: " + buildTokenKey());
+        Log.d(TAG, "peekAuthToken: [token key redacted]");
         return getAccountManager().peekAuthToken(getAccount(), buildTokenKey());
     }
 

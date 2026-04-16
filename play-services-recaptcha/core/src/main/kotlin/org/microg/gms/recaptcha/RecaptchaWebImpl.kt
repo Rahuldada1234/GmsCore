@@ -173,7 +173,7 @@ class RecaptchaWebImpl(private val context: Context, private val packageName: St
 
     companion object {
         private const val MWV_URL = "https://www.recaptcha.net/recaptcha/api3/mwv"
-        private const val DEBUG = true
+        private const val DEBUG = false
         object FakeApplication : Application() {
             var context: Context
                 get() = baseContext
